@@ -2,6 +2,7 @@ import re
 from scraper import find_player_local, find_player_candidates, load_players, scrape_and_cache
 from prompt_generator import validate_player_against_constraint, generate_hint
 from constraint_checker import validate_constraint
+from constraint_verdicts import get_verdict, store_verdict
 from llm_client import chat
 
 
@@ -160,9 +161,17 @@ class Game:
         if result is not None:
             is_valid, reason = result
         else:
-            is_valid, reason = validate_player_against_constraint(
-                player_data, self.constraint, self.game_format
-            )
+            # LLM fallback — consult the persistent verdict cache first so the
+            # same player always gets the same ruling (incl. ESPN newcomers).
+            cached = get_verdict(self.constraint, self.game_format, player_data["name"])
+            if cached is not None:
+                is_valid, reason = cached
+            else:
+                is_valid, reason = validate_player_against_constraint(
+                    player_data, self.constraint, self.game_format
+                )
+                store_verdict(self.constraint, self.game_format,
+                              player_data["name"], is_valid, reason)
 
         if not is_valid:
             fmt = self.game_format
