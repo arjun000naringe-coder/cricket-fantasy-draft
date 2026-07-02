@@ -497,6 +497,7 @@ def _assemble_match(m, venue, match_number, segment_facts, narrations, key_prefi
             seg_data["snapshot"] = day_snapshots[si]
         segs.append(seg_data)
     potm = m.get("potm")
+    fantasy = engine.compute_fantasy_points(m)
     return {
         "venue": venue,
         "match_number": match_number,
@@ -510,6 +511,7 @@ def _assemble_match(m, venue, match_number, segment_facts, narrations, key_prefi
         "margin": m.get("margin", ""),
         "potm": {"name": potm["name"], "reason": potm["reason"]} if potm else None,
         "format": m.get("format", ""),
+        "fantasy": {"top": fantasy["players"][:6], "team_totals": fantasy["team_totals"]},
     }
 
 
@@ -560,11 +562,16 @@ def simulate_series_web(team1, team2, team1_name, team2_name, venue_country, gam
     # 4) Series summary (Fix 2): result + Player of the Series computed in code,
     #    LLM only writes the prose over the real aggregated standings.
     series_summary = None
+    series_fantasy = None
     if num_matches > 1:
         agg = engine.aggregate_series(team1_name, team2_name, [m for m, _, _ in eng_matches])
         series_summary = _build_series_summary(agg, team1_name, team2_name, game_format, num_matches)
+        sf = engine.aggregate_fantasy(
+            [engine.compute_fantasy_points(m) for m, _, _ in eng_matches])
+        series_fantasy = {"top": sf["players"][:8], "team_totals": sf["team_totals"]}
 
-    return {"matches": matches, "series_summary": series_summary}
+    return {"matches": matches, "series_summary": series_summary,
+            "series_fantasy": series_fantasy}
 
 
 def _build_series_summary(agg, team1_name, team2_name, game_format, num_matches):

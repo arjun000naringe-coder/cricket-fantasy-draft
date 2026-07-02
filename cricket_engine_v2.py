@@ -329,6 +329,89 @@ def test_day_cards(match):
     return cards
 
 
+# ---------------------------------------------------------------------------
+# Fantasy points (Dream11-lite, derived from the engine's scorecards)
+#
+# Batting : 1 pt/run · +8 at a fifty, +24 total at a hundred (per innings)
+#           · −2 for a duck (out for 0)
+# Bowling : 25 pts/wicket · +8 for a 3-for, +16 for a 5-for (per innings)
+#           · limited overs only: economy vs the format's par run rate
+#             (≥2 overs bowled): −2 to +6
+# POTM    : +25
+#
+# Fielding and Test strike-rate bonuses are intentionally omitted — the engine
+# does not simulate catches or credible Test scoring tempo, and points must
+# only reward what the simulation actually decides.
+# ---------------------------------------------------------------------------
+
+def compute_fantasy_points(match):
+    fmt = match.get("format", "Test")
+    par = _FORMAT.get(fmt, _FORMAT["Test"])["run_rate"]
+    players = {}
+
+    def entry(name, team):
+        return players.setdefault(name, {"name": name, "team": team,
+                                         "runs": 0, "wickets": 0, "points": 0})
+
+    for inn in match["innings"]:
+        for b in inn["batting"]:
+            e = entry(b["name"], inn["batting_team"])
+            e["runs"] += b["runs"]
+            pts = b["runs"]
+            if b["runs"] >= 100:
+                pts += 24
+            elif b["runs"] >= 50:
+                pts += 8
+            if b["runs"] == 0 and b["out"]:
+                pts -= 2
+            e["points"] += pts
+        for bo in inn["bowling"]:
+            e = entry(bo["name"], inn["bowling_team"])
+            e["wickets"] += bo["wickets"]
+            pts = 25 * bo["wickets"]
+            if bo["wickets"] >= 5:
+                pts += 16
+            elif bo["wickets"] >= 3:
+                pts += 8
+            if fmt != "Test" and bo["overs"] >= 2:
+                econ = bo["runs"] / bo["overs"]
+                if econ <= par - 2:
+                    pts += 6
+                elif econ <= par - 1:
+                    pts += 4
+                elif econ >= par + 2:
+                    pts -= 4
+                elif econ >= par + 1:
+                    pts -= 2
+            e["points"] += pts
+
+    potm = match.get("potm")
+    if potm and potm["name"] in players:
+        players[potm["name"]]["points"] += 25
+
+    rows = sorted(players.values(), key=lambda r: -r["points"])
+    team_totals = {}
+    for r in rows:
+        team_totals[r["team"]] = team_totals.get(r["team"], 0) + r["points"]
+    return {"players": rows, "team_totals": team_totals}
+
+
+def aggregate_fantasy(match_fantasies):
+    """Sum per-match fantasy tables into a series leaderboard."""
+    players, team_totals = {}, {}
+    for f in match_fantasies:
+        for r in f["players"]:
+            e = players.setdefault(r["name"], {"name": r["name"], "team": r["team"],
+                                               "runs": 0, "wickets": 0, "points": 0})
+            e["runs"] += r["runs"]
+            e["wickets"] += r["wickets"]
+            e["points"] += r["points"]
+        for team, pts in f["team_totals"].items():
+            team_totals[team] = team_totals.get(team, 0) + pts
+    rows = sorted(players.values(), key=lambda r: -r["points"])
+    return {"players": rows, "team_totals": team_totals}
+
+
 def aggregate_series(team1_name, team2_name, match_results):
     wins = {team1_name: 0, team2_name: 0}
     draws = 0

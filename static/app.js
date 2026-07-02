@@ -799,6 +799,22 @@ function renderBowlingTable(inn, label) {
     return `<div class="sim-stats-card"><div class="card-header"><span class="card-label">${label} — ${inn.bowling_team}</span></div><table><tr><th>Player</th><th>W</th><th>R</th><th>Ov</th></tr>${rows}</table></div>`;
 }
 
+function renderFantasyTable(fantasy, title) {
+    if (!fantasy || !fantasy.top || !fantasy.top.length) return null;
+    const rows = fantasy.top.map((p, i) =>
+        `<tr><td>${i + 1}</td><td>${p.name}</td><td>${p.team}</td><td>${p.runs}</td><td>${p.wickets}</td><td class="highlight">${p.points}</td></tr>`
+    ).join("");
+    const totals = Object.entries(fantasy.team_totals)
+        .map(([team, pts]) => `${team} <span class="highlight">${pts}</span>`)
+        .join(" · ");
+    const div = document.createElement("div");
+    div.className = "sim-stats-card fantasy-card";
+    div.innerHTML = `<div class="card-header"><span class="card-label">${title}</span></div>` +
+        `<table><tr><th>#</th><th>Player</th><th>Team</th><th>R</th><th>W</th><th>Pts</th></tr>${rows}</table>` +
+        `<div class="fantasy-totals">${totals}</div>`;
+    return div;
+}
+
 function renderMatchResult(match) {
     const r = match.winner
         ? `${match.winner} won by ${match.margin}`
@@ -960,6 +976,10 @@ async function simulateMatch() {
             const resultDiv = document.createElement("div");
             resultDiv.innerHTML = renderMatchResult(match);
             messagesEl.appendChild(resultDiv);
+
+            // Fantasy points for this match
+            const fantasyDiv = renderFantasyTable(match.fantasy, "Fantasy points — top performers");
+            if (fantasyDiv) messagesEl.appendChild(fantasyDiv);
         }
 
         if (series.series_summary) {
@@ -967,6 +987,11 @@ async function simulateMatch() {
             sumDiv.className = "msg msg-sim-summary";
             sumDiv.innerHTML = series.series_summary;
             messagesEl.appendChild(sumDiv);
+        }
+
+        if (series.series_fantasy) {
+            const lbDiv = renderFantasyTable(series.series_fantasy, "Series fantasy leaderboard");
+            if (lbDiv) messagesEl.appendChild(lbDiv);
         }
     }
 
