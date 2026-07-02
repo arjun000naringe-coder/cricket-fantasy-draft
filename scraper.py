@@ -3,9 +3,18 @@ from bs4 import BeautifulSoup
 import json
 import os
 import re
+import threading
 from difflib import SequenceMatcher
 
+# Curated seed dataset — tracked in git, only changed by curation scripts.
 DATA_PATH = os.path.join(os.path.dirname(__file__), "data", "players.json")
+# Runtime overlay — players scraped (or enriched) during live games land here,
+# gitignored, so deploys never conflict with what the running game learned.
+# Merged over the seed by load_players(); promote into the seed via
+# scripts (see repo docs) whenever you want to curate.
+LIVE_PATH = os.path.join(os.path.dirname(__file__), "data", "players_live.json")
+
+_live_lock = threading.Lock()
 
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
@@ -20,16 +29,58 @@ FORMAT_LABELS = {
 }
 
 
-def load_players():
-    if os.path.exists(DATA_PATH):
-        with open(DATA_PATH, "r") as f:
+def _load_json(path):
+    if os.path.exists(path):
+        with open(path, "r") as f:
             return json.load(f)
     return []
 
 
+def load_players():
+    """Seed dataset with the live-scrape overlay merged on top.
+
+    An overlay entry replaces its seed counterpart (matched by espn_id, then
+    name) — it may carry enriched metadata; unmatched entries are appended."""
+    base = _load_json(DATA_PATH)
+    live = _load_json(LIVE_PATH)
+    if not live:
+        return base
+    by_id = {p["espn_id"]: i for i, p in enumerate(base) if p.get("espn_id")}
+    by_name = {p["name"].lower(): i for i, p in enumerate(base)}
+    merged = list(base)
+    for lp in live:
+        idx = by_id.get(lp.get("espn_id")) if lp.get("espn_id") else None
+        if idx is None:
+            idx = by_name.get(lp["name"].lower())
+        if idx is None:
+            merged.append(lp)
+        else:
+            merged[idx] = lp
+    return merged
+
+
 def save_players(players):
+    """Rewrite the curated seed. For curation/maintenance scripts only —
+    runtime scrapes go through _upsert_live instead."""
     with open(DATA_PATH, "w") as f:
         json.dump(players, f, indent=2)
+
+
+def _upsert_live(player):
+    """Record one scraped/enriched player in the runtime overlay."""
+    with _live_lock:
+        live = _load_json(LIVE_PATH)
+        for i, p in enumerate(live):
+            same_id = player.get("espn_id") and p.get("espn_id") == player["espn_id"]
+            if same_id or p["name"].lower() == player["name"].lower():
+                live[i] = player
+                break
+        else:
+            live.append(player)
+        tmp = LIVE_PATH + ".tmp"
+        with open(tmp, "w") as f:
+            json.dump(live, f, indent=2)
+        os.replace(tmp, LIVE_PATH)
 
 
 NICKNAMES = {
@@ -758,7 +809,7 @@ def scrape_and_cache(name, game_format):
             del existing["partial_metadata"]
         elif is_partial and not existing.get("partial_metadata"):
             existing["partial_metadata"] = True
-        save_players(players)
+        _upsert_live(existing)
         return existing
 
     new_player = {
@@ -772,8 +823,7 @@ def scrape_and_cache(name, game_format):
     }
     if is_partial:
         new_player["partial_metadata"] = True
-    players.append(new_player)
-    save_players(players)
+    _upsert_live(new_player)
     return new_player
 
 

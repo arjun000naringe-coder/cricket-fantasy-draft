@@ -16,3 +16,5 @@ data/players_backup_*.json
 evals/output/
 data/backups/
 data/constraint_verdicts.json
+data/players_live.json
+venv/
