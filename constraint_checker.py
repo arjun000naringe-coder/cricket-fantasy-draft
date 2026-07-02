@@ -7,7 +7,8 @@ ASIA = {"india", "pakistan", "sri lanka", "bangladesh", "afghanistan", "nepal"}
 CARIBBEAN = {"west indies", "windies"}
 AFRICA = {"south africa", "zimbabwe", "kenya", "namibia"}
 OCEANIA = {"australia", "new zealand"}
-SOUTHERN_HEMISPHERE = OCEANIA | AFRICA | {"south africa", "zimbabwe", "kenya", "namibia", "west indies"}
+# West Indies and Kenya are NOT southern hemisphere (Caribbean is northern; Kenya straddles the equator)
+SOUTHERN_HEMISPHERE = {"australia", "new zealand", "south africa", "zimbabwe", "namibia"}
 WORLD_CUP_WINNERS_ODI = {"india", "australia", "west indies", "pakistan", "sri lanka", "england"}
 WORLD_CUP_WINNERS_T20 = {"india", "australia", "west indies", "pakistan", "sri lanka", "england"}
 
