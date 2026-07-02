@@ -1,3 +1,9 @@
+import os
+import re
+import time
+import uuid
+from collections import OrderedDict, defaultdict, deque
+
 from flask import Flask, render_template, request, jsonify
 from game_engine import Game
 from constraints import get_random_constraint
@@ -6,9 +12,52 @@ from llm_client import chat
 
 app = Flask(__name__)
 
-games = {}
+# In-memory game store: newest-last, capped so a public instance can't grow unbounded.
+games = OrderedDict()
+MAX_GAMES = 300
 
 ROLE_ORDER = {"Batsman": 0, "Wicket-keeper": 1, "All-rounder": 2, "Bowler": 3}
+
+
+def _sanitize(text, maxlen=60):
+    """Neutralize HTML injection in user-supplied text that is echoed into the
+    chat UI via innerHTML. Strips angle brackets only, so names with apostrophes
+    (O'Brien, D'Arcy) still match the player database."""
+    return re.sub(r"[<>]", "", str(text or ""))[:maxlen].strip()
+
+
+def _register_game(game):
+    game_id = uuid.uuid4().hex
+    games[game_id] = game
+    while len(games) > MAX_GAMES:
+        games.popitem(last=False)
+    return game_id
+
+
+# --- Simple per-IP rate limiting (in-process; assumes a single worker) ---
+
+_RATE_BUCKETS = defaultdict(deque)
+_RATE_LIMITS = {  # path -> (max requests, window seconds)
+    "/api/simulate": (6, 600),
+    "/api/hint": (20, 60),
+}
+_DEFAULT_LIMIT = (60, 60)
+
+
+@app.before_request
+def _rate_limit():
+    if not request.path.startswith("/api/"):
+        return None
+    ip = (request.headers.get("X-Forwarded-For") or request.remote_addr or "?").split(",")[0].strip()
+    limit, window = _RATE_LIMITS.get(request.path, _DEFAULT_LIMIT)
+    now = time.time()
+    bucket = _RATE_BUCKETS[(ip, request.path)]
+    while bucket and bucket[0] < now - window:
+        bucket.popleft()
+    if len(bucket) >= limit:
+        return jsonify({"error": "Slow down — too many requests. Try again in a bit."}), 429
+    bucket.append(now)
+    return None
 
 
 def _format_stats_card(player, game_format):
@@ -50,8 +99,8 @@ def _format_stats_card(player, game_format):
         vcls = "stat-highlight" if hl else "stat-value"
         stat_spans += f'<span class="stat-item"><span class="stat-label">{label}</span> <span class="{vcls}">{val}</span></span>'
 
-    name = player.get("name", "Unknown")
-    country = player.get("country", "?")
+    name = _sanitize(player.get("name", "Unknown"))
+    country = _sanitize(player.get("country", "?"))
 
     return (
         f'<div class="player-card">'
@@ -111,9 +160,11 @@ def start_game():
     num_players = data.get("num_players", 1)
     player_names = data.get("player_names", [])
     if not player_names:
-        player_names = [data.get("player_name", "Player 1").strip() or "Player 1"]
+        player_names = [data.get("player_name", "Player 1")]
+    player_names = [_sanitize(n, 30) or f"Player {i + 1}" for i, n in enumerate(player_names[:4])]
     num_players = len(player_names)
     game_format = data.get("format", "T20I")
+    venue_country = data.get("venue_country", "Worldwide")
     constraint_choice = data.get("constraint_choice", "random")
 
     if constraint_choice == "random":
@@ -121,19 +172,21 @@ def start_game():
     elif constraint_choice == "ai":
         constraint = generate_prompt(game_format)
     else:
-        constraint = data.get("custom_constraint", "").strip()
+        constraint = _sanitize(data.get("custom_constraint", ""), 250)
         if not constraint:
             constraint = get_random_constraint(game_format)
 
-    game = Game(num_players, player_names, game_format, constraint)
-    game_id = str(id(game))
-    games[game_id] = game
+    game = Game(num_players, player_names, game_format, constraint, venue_country=venue_country)
+    game_id = _register_game(game)
 
+    from cricket_engine_v2 import country_pitch_desc
     return jsonify({
         "game_id": game_id,
         "constraint": constraint,
         "format": game_format,
         "player_names": player_names,
+        "venue_country": venue_country,
+        "pitch_desc": country_pitch_desc(venue_country),
         "current_turn": game.current_player,
     })
 
@@ -142,9 +195,9 @@ def start_game():
 def make_pick():
     data = request.json
     game_id = data.get("game_id")
-    cricketer = data.get("cricketer", "").strip()
+    cricketer = _sanitize(data.get("cricketer", ""))
     confirmed_index = data.get("confirmed_index")
-    confirmed_player = data.get("confirmed_player")
+    confirmed_player = _sanitize(data.get("confirmed_player", "")) or None
 
     game = games.get(game_id)
     if not game:
@@ -309,30 +362,14 @@ def reroll_constraint():
     return jsonify({"constraint": constraint})
 
 
-@app.route("/api/debug/prefill", methods=["POST"])
-def debug_prefill():
-    from scraper import load_players
-    players_db = load_players()
-    def find(name):
-        for p in players_db:
-            if p["name"].lower() == name.lower():
-                return p
-        return None
-    team_a_names = ["Sachin Tendulkar", "Virat Kohli", "Ricky Ponting", "Jacques Kallis", "Kumar Sangakkara", "Brian Lara", "Rahul Dravid", "Shane Warne", "Glenn McGrath", "Muttiah Muralitharan", "James Anderson"]
-    team_b_names = ["AB de Villiers", "Steve Smith", "Kane Williamson", "Joe Root", "Adam Gilchrist", "Ben Stokes", "Dale Steyn", "Wasim Akram", "Pat Cummins", "Anil Kumble", "Curtly Ambrose"]
-    game = Game(2, ["Arjun", "Praveen"], "Test", "Only select players who have played Test cricket")
-    game.teams["Arjun"] = [find(n) for n in team_a_names]
-    game.teams["Praveen"] = [find(n) for n in team_b_names]
-    game.all_picked = game.teams["Arjun"] + game.teams["Praveen"]
-    game_id = str(id(game))
-    games[game_id] = game
-    return jsonify({"game_id": game_id})
-
-
 @app.route("/api/venues", methods=["GET"])
 def get_venues():
     from match_simulator import VENUES
-    return jsonify({"countries": list(VENUES.keys())})
+    from cricket_engine_v2 import country_pitch_desc
+    return jsonify({
+        "countries": list(VENUES.keys()),
+        "pitches": {c: country_pitch_desc(c) for c in VENUES.keys()},
+    })
 
 
 @app.route("/api/simulate", methods=["POST"])
@@ -341,10 +378,11 @@ def simulate_match_endpoint():
     data = request.json
     game_id = data.get("game_id")
     num_matches = data.get("num_matches", 1)
-    venue_country = data.get("venue_country", "Worldwide")
     game = games.get(game_id)
     if not game:
         return jsonify({"error": "Game not found."}), 404
+    # Venue is chosen at game setup (pre-draft); body override kept for old clients.
+    venue_country = data.get("venue_country") or game.venue_country
 
     if game.num_players < 2:
         return jsonify({"error": "Need at least 2 teams to simulate."}), 400
@@ -373,4 +411,6 @@ def simulate_match_endpoint():
 
 
 if __name__ == "__main__":
-    app.run(debug=True, port=5050)
+    # Debug (and the Werkzeug debugger, which allows code execution) must be
+    # opted into explicitly — never expose it on a public server.
+    app.run(debug=os.environ.get("FLASK_DEBUG") == "1", port=5050)

@@ -138,8 +138,18 @@ function showTurnBanner(playerName, pickNum) {
 function botMsg(text) { return addMsg(text, "msg-bot"); }
 function botMsgTyped(text) { return queueTyped(text, "msg-bot", 8); }
 function userMsg(text, playerIdx) {
+    // User-typed text is never HTML — render it inert so it can't inject markup.
     const cls = playerIdx !== undefined ? `msg-user player-${playerIdx}` : "msg-user";
-    addMsg(text, cls);
+    const div = document.createElement("div");
+    div.className = `msg ${cls}`;
+    div.textContent = text;
+    messagesEl.appendChild(div);
+    scrollToBottom();
+}
+function escapeHtml(s) {
+    const d = document.createElement("div");
+    d.textContent = s;
+    return d.innerHTML;
 }
 function statsMsg(html) {
     const div = document.createElement("div");
@@ -199,22 +209,22 @@ function handleNumPlayers(n) {
 }
 
 function handleName(text) {
-    const name = text.trim() || `Player ${currentNamingIndex + 1}`;
+    const name = (text.trim() || `Player ${currentNamingIndex + 1}`).replace(/[<>]/g, "").slice(0, 30);
     playerNames.push(name);
     currentNamingIndex++;
 
     if (currentNamingIndex < numPlayers) {
         state = "ask_name";
-        botMsg(`Welcome, <b>${name}</b>.\n\nPlayer ${currentNamingIndex + 1}, your name?`);
+        botMsg(`Welcome, <b>${escapeHtml(name)}</b>.\n\nPlayer ${currentNamingIndex + 1}, your name?`);
         inputEl.placeholder = `enter player ${currentNamingIndex + 1}'s name...`;
         setInputEnabled(true);
         return;
     }
 
     if (numPlayers === 1) {
-        botMsg("Good to have you, <b>" + name + "</b>.");
+        botMsg("Good to have you, <b>" + escapeHtml(name) + "</b>.");
     } else {
-        botMsg("Welcome, <b>" + name + "</b>.\n\nAll players in: " + playerNames.map(n => `<b>${n}</b>`).join(", "));
+        botMsg("Welcome, <b>" + escapeHtml(name) + "</b>.\n\nAll players in: " + playerNames.map(n => `<b>${escapeHtml(n)}</b>`).join(", "));
     }
 
     state = "ask_format";
@@ -234,6 +244,52 @@ function handleName(text) {
 function handleFormat(fmt) {
     gameFormat = fmt;
     userMsg(fmt);
+    askSeriesVenue();
+}
+
+async function askSeriesVenue() {
+    state = "ask_venue";
+    setInputEnabled(false);
+    showTyping();
+    const resp = await fetch("/api/venues");
+    const data = await resp.json();
+    hideTyping();
+
+    const div = botMsg("Where should the series be played?\n\nThe pitch shapes who thrives — draft for the conditions.");
+    const opts = document.createElement("div");
+    opts.className = "setup-options";
+
+    const wwBtn = document.createElement("button");
+    wwBtn.textContent = "Worldwide (random venues)";
+    wwBtn.onclick = () => { disableAllButtons(); chooseSeriesVenue("Worldwide", data.pitches); };
+    opts.appendChild(wwBtn);
+
+    data.countries.forEach(country => {
+        const btn = document.createElement("button");
+        btn.textContent = country;
+        btn.onclick = () => { disableAllButtons(); chooseSeriesVenue(country, data.pitches); };
+        opts.appendChild(btn);
+    });
+    div.appendChild(opts);
+}
+
+function chooseSeriesVenue(country, pitches) {
+    simVenueCountry = country;
+    userMsg(country);
+    const desc = country === "Worldwide"
+        ? "venues drawn at random from around the world — build a squad for all conditions"
+        : (pitches && pitches[country]) || "";
+    if (desc) {
+        const div = document.createElement("div");
+        div.className = "msg msg-bot";
+        div.innerHTML = `<div class="pitch-info"><span class="badge badge-pitch">PITCH</span> <span>${desc}</span></div>`;
+        messagesEl.appendChild(div);
+        scrollToBottom();
+    }
+    showConstraintOptions();
+}
+
+function showConstraintOptions() {
     state = "ask_constraint";
     const div = botMsg("How do you want your constraint?");
     const opts = document.createElement("div");
@@ -275,7 +331,7 @@ async function handleConstraintChoice(choice) {
 }
 
 function showConstraintConfirm(c) {
-    const div = botMsg(`<b>"${c}"</b>\n\nHappy with this?`);
+    const div = botMsg(`<b>"${escapeHtml(c)}"</b>\n\nHappy with this?`);
     const btns = document.createElement("div");
     btns.className = "confirm-buttons";
 
@@ -318,6 +374,7 @@ async function startDraft(c) {
             player_names: playerNames,
             num_players: numPlayers,
             format: gameFormat,
+            venue_country: simVenueCountry || "Worldwide",
             constraint_choice: "custom",
             custom_constraint: constraint,
         }),
@@ -331,7 +388,7 @@ async function startDraft(c) {
     pickCount = 0;
     state = "drafting";
 
-    let startMsg = `<b>Draft started!</b> — ${gameFormat}\n\n<b>Constraint:</b> "${constraint}"\n\nPick your 11 players. Type a cricketer's name.\n`;
+    let startMsg = `<b>Draft started!</b> — ${gameFormat} in ${simVenueCountry || "Worldwide"}\n\n<b>Constraint:</b> "${escapeHtml(constraint)}"\n\nPick your 11 players. Type a cricketer's name.\n`;
     startMsg += `\nType <b>hint</b> for a clue · <b>my team</b> to see your squad`;
     botMsg(startMsg);
     if (numPlayers > 1) {
@@ -704,7 +761,8 @@ let simNumMatches = 1;
 let simVenueCountry = "";
 
 function showSimulationSetup() {
-    const div = botMsg("How many matches in the series?");
+    // Venue was locked in before the draft — only the series length is asked here.
+    const div = botMsg(`How many matches in the series? (Venue: ${simVenueCountry || "Worldwide"})`);
     const opts = document.createElement("div");
     opts.className = "setup-options";
     [1, 3, 5].forEach(n => {
@@ -714,42 +772,12 @@ function showSimulationSetup() {
             disableAllButtons();
             userMsg(btn.textContent);
             simNumMatches = n;
-            askVenueCountry();
+            state = "simulating";
+            simulateMatch();
         };
         opts.appendChild(btn);
     });
     div.appendChild(opts);
-}
-
-async function askVenueCountry() {
-    showTyping();
-    const resp = await fetch("/api/venues");
-    const data = await resp.json();
-    hideTyping();
-
-    const div = botMsg("Where should the series be played?");
-    const opts = document.createElement("div");
-    opts.className = "setup-options";
-
-    const wwBtn = document.createElement("button");
-    wwBtn.textContent = "Worldwide (random venues)";
-    wwBtn.onclick = () => { disableAllButtons(); selectVenue("Worldwide"); };
-    opts.appendChild(wwBtn);
-
-    data.countries.forEach(country => {
-        const btn = document.createElement("button");
-        btn.textContent = country;
-        btn.onclick = () => { disableAllButtons(); selectVenue(country); };
-        opts.appendChild(btn);
-    });
-    div.appendChild(opts);
-}
-
-function selectVenue(country) {
-    simVenueCountry = country;
-    userMsg(country);
-    state = "simulating";
-    simulateMatch();
 }
 
 function renderBattingTable(inn, label) {
@@ -1058,10 +1086,6 @@ function handleSend() {
             constraint = text;
             state = "drafting";
             startDraft(text);
-            break;
-        case "ask_venue":
-            userMsg(text);
-            selectVenue(text);
             break;
         case "drafting":
         case "complete":

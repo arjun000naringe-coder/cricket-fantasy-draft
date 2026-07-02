@@ -21,11 +21,12 @@ def _is_valid_player_name(name):
 
 
 class Game:
-    def __init__(self, num_players, player_names, game_format, constraint):
+    def __init__(self, num_players, player_names, game_format, constraint, venue_country="Worldwide"):
         self.num_players = num_players
         self.player_names = player_names
         self.game_format = game_format
         self.constraint = constraint
+        self.venue_country = venue_country
         self.teams = {name: [] for name in player_names}
         self.current_turn_index = 0
         self.all_picked = []
