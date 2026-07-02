@@ -11,3 +11,7 @@ eval_results/
 # Local data backups & transient pipeline artifacts (regenerable)
 data/players_backup_*.json
 *_plan.json
+
+# Organized outputs
+evals/output/
+data/backups/

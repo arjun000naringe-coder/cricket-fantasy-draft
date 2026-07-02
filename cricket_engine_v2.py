@@ -1,9 +1,15 @@
 """
-Fixed simulation engine (Fix 1 + Fix 2 + opposition coupling).
+Authoritative cricket simulation engine (v2 — the only engine).
 
-Separate from cricket_engine.py — NOT merged. Reuses the original's pitch
-profiles, day mapping, POTM and series aggregation verbatim; overrides only the
-batting/bowling simulation to add:
+Code decides every outcome — innings totals, per-player scorecards, wickets,
+results, margins, follow-ons, draws and Player of the Match — from player
+career stats, modulated by venue/pitch conditions. The LLM layer (in
+match_simulator) only narrates the scorecards this engine produces.
+
+Self-contained: the pitch profiles, toss, day mapping, POTM and series
+aggregation originally in cricket_engine.py (v1) are folded in below; v1 is
+archived at archive/cricket_engine_v1.py. On top of the v1 base this engine
+adds:
 
   Fix 1  — Bayesian regression of bat_avg / bowl_avg toward pool means.
   Couple — batting mean depends on the opposition attack (damped by BETA).
@@ -15,11 +21,347 @@ See MATCH_ENGINE_REHASH_SPEC.md for the full design and rule ledger.
 
 import random
 
-from cricket_engine import (
-    get_pitch, _fmt, _num, bowler_type, _balls_faced, _bat_line, _FORMAT,
-    _toss, _test_chase_result, compute_potm, aggregate_series, test_day_cards,
-    _map_to_days,
-)
+# ---------------------------------------------------------------------------
+# Pitch profiles  (conditions modify OUTCOMES, not just narrative)
+#   pace / spin : multipliers on a bowler's share of wickets by type
+#   bat         : scoring-ease multiplier on totals
+#   deteriorate : extra spin weighting added per subsequent innings (Test wear)
+#   desc        : narrator-facing description of the surface
+# ---------------------------------------------------------------------------
+
+_COUNTRY_PITCH = {
+    "India":        dict(pace=0.85, spin=1.35, bat=1.05, deteriorate=0.12,
+                         desc="dry surface that grips and turns more as the match wears on; spinners are central"),
+    "Australia":    dict(pace=1.30, spin=0.85, bat=1.00, deteriorate=0.05,
+                         desc="hard, bouncy, true surface with pace and carry; fast bowlers thrive"),
+    "England":      dict(pace=1.30, spin=0.80, bat=0.92, deteriorate=0.05,
+                         desc="green-tinged surface under overcast skies; seam and swing dominate"),
+    "South Africa": dict(pace=1.32, spin=0.80, bat=0.95, deteriorate=0.05,
+                         desc="quick, bouncy pitch with steep carry; seamers are dangerous"),
+    "Pakistan":     dict(pace=1.00, spin=1.20, bat=1.05, deteriorate=0.10,
+                         desc="flat early then slow and dry; spin and reverse swing come into play later"),
+    "Sri Lanka":    dict(pace=0.80, spin=1.42, bat=1.00, deteriorate=0.14,
+                         desc="dry, humid conditions with sharp turn; spinners dictate terms"),
+    "West Indies":  dict(pace=1.20, spin=0.95, bat=0.98, deteriorate=0.07,
+                         desc="pace-friendly with variable bounce"),
+    "New Zealand":  dict(pace=1.25, spin=0.85, bat=0.95, deteriorate=0.05,
+                         desc="seam-friendly surface with a breeze and lateral movement"),
+    "Bangladesh":   dict(pace=0.80, spin=1.45, bat=1.00, deteriorate=0.14,
+                         desc="slow, low pitch that takes rank turn; spinners dominate"),
+    "UAE":          dict(pace=0.90, spin=1.30, bat=1.00, deteriorate=0.12,
+                         desc="slow, low and tired surface that aids spin"),
+}
+
+# Venue keyword overrides (most specific wins). Keyword matched in venue string.
+_VENUE_OVERRIDES = {
+    "WACA":        dict(pace=1.45, spin=0.70, bat=1.00, desc="the fastest, bounciest deck in world cricket; express pace rules"),
+    "Perth":       dict(pace=1.45, spin=0.70, bat=1.00, desc="raw pace and steep bounce; a fast bowler's paradise"),
+    "Gabba":       dict(pace=1.35, spin=0.80, desc="bouncy and quick, especially early"),
+    "Galle":       dict(pace=0.68, spin=1.60, bat=1.00, deteriorate=0.17, desc="a spinner's haven that turns square from day two"),
+    "Chinnaswamy": dict(pace=0.95, spin=1.15, bat=1.18, desc="a flat, high-scoring batting belter at altitude"),
+    "Wankhede":    dict(pace=0.95, spin=1.25, bat=1.08, desc="true bounce early then sharp turn; aids spin later"),
+    "Sharjah":     dict(pace=0.85, spin=1.35, bat=0.98, desc="slow, low and well-worn; tailor-made for spin"),
+    "Lord's":      dict(pace=1.30, spin=0.82, bat=0.95, desc="the famous slope with seam and swing under cloud"),
+}
+
+_SPIN_WORDS = ("spin", "orthodox", "legbreak", "leg break", "offbreak", "off break",
+               "off-break", "chinaman", "wrist", "googly", "slow left")
+_PACE_WORDS = ("fast", "medium", "seam", "swing", "pace", "quick")
+
+
+def get_pitch(venue):
+    """Resolve a pitch profile from a venue string."""
+    for kw, prof in _VENUE_OVERRIDES.items():
+        if kw.lower() in venue.lower():
+            base = dict(_COUNTRY_PITCH.get(_country_for_venue(venue), _COUNTRY_PITCH["India"]))
+            base.update(prof)
+            return base
+    country = _country_for_venue(venue)
+    return dict(_COUNTRY_PITCH.get(country, _COUNTRY_PITCH["India"]))
+
+
+def country_pitch_desc(country):
+    """Narrator-facing pitch description for a venue country (pre-draft brief)."""
+    prof = _COUNTRY_PITCH.get(country)
+    return prof["desc"] if prof else None
+
+
+_VENUE_CITY_COUNTRY = {
+    "Mumbai": "India", "Kolkata": "India", "Bangalore": "India", "Bengaluru": "India",
+    "Chennai": "India", "Ahmedabad": "India", "Delhi": "India", "Wankhede": "India",
+    "Eden Gardens": "India", "Chinnaswamy": "India", "Chidambaram": "India", "Modi": "India",
+    "Melbourne": "Australia", "Sydney": "Australia", "Gabba": "Australia", "Brisbane": "Australia",
+    "Adelaide": "Australia", "WACA": "Australia", "Perth": "Australia",
+    "Lord's": "England", "Oval": "England", "Old Trafford": "England", "Manchester": "England",
+    "Edgbaston": "England", "Birmingham": "England", "Headingley": "England", "Leeds": "England", "London": "England",
+    "Newlands": "South Africa", "Cape Town": "South Africa", "Wanderers": "South Africa",
+    "Johannesburg": "South Africa", "Centurion": "South Africa", "Kingsmead": "South Africa", "Durban": "South Africa",
+    "Karachi": "Pakistan", "Lahore": "Pakistan", "Rawalpindi": "Pakistan", "Gaddafi": "Pakistan",
+    "Colombo": "Sri Lanka", "Galle": "Sri Lanka", "Pallekele": "Sri Lanka", "Premadasa": "Sri Lanka",
+    "Barbados": "West Indies", "Jamaica": "West Indies", "Trinidad": "West Indies",
+    "Kensington": "West Indies", "Sabina": "West Indies", "Queen's Park": "West Indies",
+    "Wellington": "New Zealand", "Christchurch": "New Zealand", "Auckland": "New Zealand",
+    "Basin Reserve": "New Zealand", "Hagley": "New Zealand", "Eden Park": "New Zealand",
+    "Dhaka": "Bangladesh", "Chittagong": "Bangladesh", "Sher-e-Bangla": "Bangladesh", "Zahur": "Bangladesh",
+    "Dubai": "UAE", "Abu Dhabi": "UAE", "Sharjah": "UAE",
+}
+
+
+def _country_for_venue(venue):
+    for city, country in _VENUE_CITY_COUNTRY.items():
+        if city.lower() in venue.lower():
+            return country
+    return "India"
+
+
+# ---------------------------------------------------------------------------
+# Player helpers / format tuning
+# ---------------------------------------------------------------------------
+
+def _fmt(player, game_format):
+    return player.get("formats", {}).get(game_format, {})
+
+
+def _num(v, default=0.0):
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return default
+
+
+def bowler_type(player):
+    style = (player.get("bowl_style") or "").lower()
+    role = (player.get("role") or "").lower()
+    text = style + " " + role
+    if any(w in text for w in _SPIN_WORDS):
+        return "spin"
+    if any(w in text for w in _PACE_WORDS):
+        return "pace"
+    # Fall back by role: a generic 'bowler' with no style -> treat as pace
+    return "pace"
+
+
+_FORMAT = {
+    "Test": dict(run_rate=3.2, max_overs_per_innings=None),
+    "ODI":  dict(run_rate=5.7, max_overs_per_innings=50),
+    "T20I": dict(run_rate=8.2, max_overs_per_innings=20),
+}
+
+
+def _balls_faced(runs, game_format):
+    if game_format == "Test":
+        sr = random.uniform(45, 65)
+    elif game_format == "ODI":
+        sr = random.uniform(75, 105)
+    else:
+        sr = random.uniform(115, 165)
+    return max(1, int(runs / (sr / 100.0)) + random.randint(0, 6))
+
+
+def _bat_line(p, runs, balls, out):
+    return {"name": p["name"], "runs": runs, "balls": balls, "out": out}
+
+
+def _toss(team1_name, team2_name, game_format, pitch):
+    winner = random.choice([team1_name, team2_name])
+    # bowl-first bias on seamer/overcast decks, bat-first on flat tracks
+    bowl_bias = 0.5
+    if pitch.get("pace", 1) > 1.2:
+        bowl_bias = 0.62
+    if pitch.get("bat", 1) > 1.1:
+        bowl_bias = 0.4
+    decision = "bowl" if random.random() < bowl_bias else "bat"
+    return winner, decision
+
+
+def _test_chase_result(chasing_name, defending_name, inn4, target, overs_used, overs_total):
+    if inn4["chase_done"]:
+        return chasing_name, f"{10 - inn4['wickets']} wickets"
+    if overs_used >= overs_total:
+        return None, None  # time ran out -> draw
+    if inn4["wickets"] >= 10:
+        return defending_name, f"{target - 1 - inn4['total']} runs"
+    return None, None  # survived / drawn
+
+
+def _map_to_days(innings):
+    """Slice the innings timeline into ~90-over days for day-by-day reveal."""
+    PER_DAY = 90.0
+    timeline = []
+    for idx, inn in enumerate(innings):
+        timeline.append((idx, inn["overs"]))
+    days = []
+    day_num = 1
+    cur_innings = set()
+    boundary = PER_DAY
+    running = 0.0
+    for idx, ov in timeline:
+        running += ov
+        cur_innings.add(idx)
+        while running >= boundary and day_num < 5:
+            days.append({"day": day_num, "through_overs": round(boundary, 0),
+                         "innings_in_play": sorted(cur_innings)})
+            day_num += 1
+            boundary += PER_DAY
+            cur_innings = {idx}
+    days.append({"day": day_num, "through_overs": round(running, 0),
+                 "innings_in_play": sorted(cur_innings)})
+    # cap at 5 days
+    return days[:5]
+
+
+# ---------------------------------------------------------------------------
+# Player of the Match / Series (computed, not invented)
+# ---------------------------------------------------------------------------
+
+def _impact(runs, wkts):
+    return runs + 22 * wkts
+
+
+def compute_potm(innings, winner):
+    agg = {}   # name -> [runs, wkts, team]
+    for inn in innings:
+        for b in inn["batting"]:
+            e = agg.setdefault(b["name"], [0, 0, inn["batting_team"]])
+            e[0] += b["runs"]
+        for bo in inn["bowling"]:
+            e = agg.setdefault(bo["name"], [0, 0, inn["bowling_team"]])
+            e[1] += bo["wickets"]
+    best, best_score = None, -1
+    for name, (runs, wkts, team) in agg.items():
+        score = _impact(runs, wkts)
+        if winner and team == winner:
+            score *= 1.25
+        if score > best_score:
+            best, best_score = name, score
+            best_stat = (runs, wkts)
+    if not best:
+        return None
+    runs, wkts = best_stat
+    bits = []
+    if runs:
+        bits.append(f"{runs} runs")
+    if wkts:
+        bits.append(f"{wkts} wickets")
+    return {"name": best, "reason": " & ".join(bits) or "all-round contribution"}
+
+
+def test_day_cards(match):
+    """Slice a finished Test into up to 5 day cards for the day-by-day reveal.
+
+    Innings totals/overs are interpolated across ~90-over days so each card has a
+    believable stumps score and the performers who were active that day.
+    """
+    innings = match["innings"]
+    starts, t = [], 0.0
+    for inn in innings:
+        starts.append(t)
+        t += inn["overs"]
+    match_end = t
+    PER_DAY = 90.0
+
+    # per-innings dismissal fall-overs (absolute), evenly spaced
+    falls = []  # list per innings of [(fall_over_abs, batline), ...]
+    for idx, inn in enumerate(innings):
+        dism = [b for b in inn["batting"] if b["out"]]
+        n = max(len(dism), 1)
+        fl = []
+        for k, b in enumerate(dism):
+            fo = starts[idx] + inn["overs"] * (k + 0.7) / n
+            fl.append((fo, b))
+        falls.append(fl)
+
+    def innings_state_at(idx, day_end):
+        inn = innings[idx]
+        s, e = starts[idx], starts[idx] + inn["overs"]
+        team = inn["batting_team"]
+        if day_end >= e - 0.01:  # innings complete by now
+            if inn["wickets"] >= 10:
+                return f"{team} {inn['total']} all out"
+            if inn.get("chase_done"):
+                return f"{team} {inn['total']}/{inn['wickets']}"
+            return f"{team} {inn['total']}/{inn['wickets']} (declared)"
+        # in progress
+        frac = max(0.0, min(1.0, (day_end - s) / max(inn["overs"], 0.1)))
+        runs = int(round(inn["total"] * frac))
+        wk = sum(1 for fo, _ in falls[idx] if fo <= day_end)
+        ov = round(day_end - s, 1)
+        return f"{team} {runs}/{wk} ({ov} ov)"
+
+    cards = []
+    for d in range(1, 6):
+        day_start, day_end = (d - 1) * PER_DAY, d * PER_DAY
+        if day_start >= match_end:
+            break
+        day_end = min(day_end, match_end)
+        in_play = [idx for idx, inn in enumerate(innings)
+                   if starts[idx] < day_end - 0.01 and starts[idx] + inn["overs"] > day_start + 0.01]
+        states = [innings_state_at(idx, day_end) for idx in in_play]
+
+        # performers active in this day window
+        bat_today, bowl_today = {}, {}
+        for idx in in_play:
+            inn = innings[idx]
+            for fo, b in falls[idx]:
+                if day_start < fo <= day_end + 0.01:
+                    bat_today[b["name"]] = bat_today.get(b["name"], 0) + b["runs"]
+            # credit bowlers proportionally to wickets falling in window
+            window_w = sum(1 for fo, _ in falls[idx] if day_start < fo <= day_end + 0.01)
+            tot_w = max(len([1 for fo, _ in falls[idx]]), 1)
+            for bo in inn["bowling"]:
+                if bo["wickets"]:
+                    share = bo["wickets"] * window_w / tot_w
+                    if share >= 0.5:
+                        bowl_today[bo["name"]] = bowl_today.get(bo["name"], 0) + int(round(share))
+        completed = [idx for idx in in_play
+                     if starts[idx] + innings[idx]["overs"] <= day_end + 0.01]
+        cards.append({
+            "day": d,
+            "stumps": states,
+            "in_play": in_play,
+            "completed": completed,
+            "top_bat": sorted(bat_today.items(), key=lambda x: -x[1])[:2],
+            "top_bowl": sorted(bowl_today.items(), key=lambda x: -x[1])[:2],
+            "is_last": day_end >= match_end - 0.01,
+        })
+    if cards:
+        cards[-1]["is_last"] = True
+    return cards
+
+
+def aggregate_series(team1_name, team2_name, match_results):
+    wins = {team1_name: 0, team2_name: 0}
+    draws = 0
+    agg = {}  # name -> [runs, wkts, team]
+    for m in match_results:
+        w = m.get("winner")
+        if w in wins:
+            wins[w] += 1
+        else:
+            draws += 1
+        for inn in m["innings"]:
+            for b in inn["batting"]:
+                agg.setdefault(b["name"], [0, 0, inn["batting_team"]])[0] += b["runs"]
+            for bo in inn["bowling"]:
+                agg.setdefault(bo["name"], [0, 0, inn["bowling_team"]])[1] += bo["wickets"]
+    if wins[team1_name] > wins[team2_name]:
+        series_winner = team1_name
+    elif wins[team2_name] > wins[team1_name]:
+        series_winner = team2_name
+    else:
+        series_winner = None
+    pos, pos_score = None, -1
+    for name, (runs, wkts, team) in agg.items():
+        s = _impact(runs, wkts)
+        if s > pos_score:
+            pos, pos_score, pos_stat = name, s, (runs, wkts)
+    score_line = f"{wins[team1_name]}-{wins[team2_name]}" + (f" ({draws} drawn)" if draws else "")
+    return {
+        "wins": wins, "draws": draws, "series_winner": series_winner,
+        "score_line": score_line,
+        "player_of_series": {"name": pos, "runs": pos_stat[0], "wickets": pos_stat[1]} if pos else None,
+        "totals": agg,
+    }
 
 # ---------------------------------------------------------------------------
 # Fix 1 — regression

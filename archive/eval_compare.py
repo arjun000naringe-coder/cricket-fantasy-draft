@@ -1,3 +1,4 @@
+import sys, os; sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # allow imports from repo root
 """
 Compare current vs fixed engine on a 10-match Test series:
 India Test XI (stronger) vs India Limited XI (weaker in Tests).
@@ -11,7 +12,7 @@ import json
 import random
 from collections import defaultdict
 
-import cricket_engine as v1
+import cricket_engine_v1 as v1
 import cricket_engine_v2 as v2
 
 DATA = json.load(open("data/players.json"))

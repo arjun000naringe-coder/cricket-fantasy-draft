@@ -1,3 +1,4 @@
+import sys, os; sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # allow imports from repo root
 """
 Round-robin eval on the fixed engine: 4 teams, each pair plays 20 Tests.
 Metrics: per-match top-scorer share, top-wkt share, non-front-line wkt fraction;
@@ -162,7 +163,7 @@ def main():
             print(f"    {n:24s} | raw {raw:6.2f} | adj {adj:6.2f} | series {sa:6.2f}")
 
     json.dump({"win": {a: dict(win[a]) for a in win},
-               "standings": totals, "overall": mt}, open("eval_4teams_output.json", "w"), indent=2)
+               "standings": totals, "overall": mt}, open(os.path.join(os.path.dirname(__file__), "output", "eval_4teams_output.json"), "w"), indent=2)
 
 
 if __name__ == "__main__":
