@@ -20,7 +20,12 @@
         "stumpings": 0,
         "innings_bat": 329,
         "fifties": 68,
-        "innings_bowl": 0
+        "innings_bowl": 145,
+        "not_outs": 33,
+        "balls_faced": 0,
+        "bat_sr": 0.0,
+        "balls_bowled": 4240,
+        "economy": 3.52
       },
       "ODI": {
         "matches": 463,
@@ -36,7 +41,12 @@
         "stumpings": 0,
         "innings_bat": 452,
         "fifties": 96,
-        "innings_bowl": 0
+        "innings_bowl": 270,
+        "not_outs": 41,
+        "balls_faced": 0,
+        "bat_sr": 0.0,
+        "balls_bowled": 8054,
+        "economy": 5.1
       },
       "T20I": {
         "matches": 1,
@@ -52,7 +62,29 @@
         "stumpings": 0,
         "innings_bat": 1,
         "fifties": 0,
-        "innings_bowl": 0
+        "innings_bowl": 1,
+        "not_outs": 0,
+        "balls_faced": 0,
+        "bat_sr": 0.0,
+        "balls_bowled": 15,
+        "economy": 4.8
+      },
+      "T20": {
+        "matches": 96,
+        "innings_bat": 96,
+        "not_outs": 11,
+        "runs": 2797,
+        "bat_avg": 32.91,
+        "balls_faced": 2310,
+        "bat_sr": 121.08,
+        "hundreds": 1,
+        "fifties": 16,
+        "wickets": 2,
+        "bowl_avg": 61.5,
+        "economy": 7.94,
+        "balls_bowled": 93,
+        "innings_bowl": 8,
+        "five_wickets": 0
       }
     },
     "espn_id": "35320"
@@ -120,7 +152,12 @@
         "stumpings": 0,
         "innings_bat": 287,
         "fifties": 62,
-        "innings_bowl": 0
+        "innings_bowl": 36,
+        "not_outs": 29,
+        "balls_faced": 22782,
+        "bat_sr": 58.72,
+        "balls_bowled": 587,
+        "economy": 2.82
       },
       "ODI": {
         "matches": 375,
@@ -136,7 +173,12 @@
         "stumpings": 0,
         "innings_bat": 365,
         "fifties": 82,
-        "innings_bowl": 0
+        "innings_bowl": 5,
+        "not_outs": 39,
+        "balls_faced": 17046,
+        "bat_sr": 80.39,
+        "balls_bowled": 150,
+        "economy": 4.16
       },
       "T20I": {
         "matches": 17,
@@ -152,7 +194,29 @@
         "stumpings": 0,
         "innings_bat": 16,
         "fifties": 2,
-        "innings_bowl": 0
+        "innings_bowl": 0,
+        "not_outs": 2,
+        "balls_faced": 302,
+        "bat_sr": 132.78,
+        "balls_bowled": 0,
+        "economy": 0.0
+      },
+      "T20": {
+        "matches": 48,
+        "innings_bat": 43,
+        "not_outs": 3,
+        "runs": 909,
+        "bat_avg": 22.73,
+        "balls_faced": 819,
+        "bat_sr": 110.99,
+        "hundreds": 0,
+        "fifties": 5,
+        "wickets": 1,
+        "bowl_avg": 23.0,
+        "economy": 11.5,
+        "balls_bowled": 12,
+        "innings_bowl": 2,
+        "five_wickets": 0
       }
     },
     "espn_id": "7133"
@@ -178,7 +242,12 @@
         "stumpings": 0,
         "innings_bat": 210,
         "fifties": 31,
-        "innings_bowl": 0
+        "innings_bowl": 11,
+        "not_outs": 13,
+        "balls_faced": 16608,
+        "bat_sr": 55.57,
+        "balls_bowled": 175,
+        "economy": 2.88
       },
       "ODI": {
         "matches": 311,
@@ -194,7 +263,12 @@
         "stumpings": 0,
         "innings_bat": 299,
         "fifties": 77,
-        "innings_bowl": 0
+        "innings_bowl": 50,
+        "not_outs": 47,
+        "balls_faced": 15771,
+        "bat_sr": 93.82,
+        "balls_bowled": 662,
+        "economy": 6.16
       },
       "T20I": {
         "matches": 125,
@@ -210,7 +284,29 @@
         "stumpings": 0,
         "innings_bat": 117,
         "fifties": 38,
-        "innings_bowl": 0
+        "innings_bowl": 13,
+        "not_outs": 31,
+        "balls_faced": 3056,
+        "bat_sr": 137.04,
+        "balls_bowled": 152,
+        "economy": 8.05
+      },
+      "T20": {
+        "matches": 430,
+        "innings_bat": 413,
+        "not_outs": 78,
+        "runs": 14218,
+        "bat_avg": 42.44,
+        "balls_faced": 10463,
+        "bat_sr": 135.89,
+        "hundreds": 10,
+        "fifties": 110,
+        "wickets": 8,
+        "bowl_avg": 83.38,
+        "economy": 8.7,
+        "balls_bowled": 460,
+        "innings_bowl": 45,
+        "five_wickets": 0
       }
     },
     "espn_id": "253802"
@@ -526,7 +622,12 @@
         "stumpings": 20,
         "innings_bat": 233,
         "fifties": 52,
-        "innings_bowl": 0
+        "innings_bowl": 4,
+        "not_outs": 17,
+        "balls_faced": 22882,
+        "bat_sr": 54.19,
+        "balls_bowled": 84,
+        "economy": 3.5
       },
       "ODI": {
         "matches": 404,
@@ -542,7 +643,12 @@
         "stumpings": 99,
         "innings_bat": 380,
         "fifties": 93,
-        "innings_bowl": 0
+        "innings_bowl": 0,
+        "not_outs": 41,
+        "balls_faced": 18048,
+        "bat_sr": 78.86,
+        "balls_bowled": 0,
+        "economy": 0.0
       },
       "T20I": {
         "matches": 56,
@@ -558,7 +664,29 @@
         "stumpings": 20,
         "innings_bat": 53,
         "fifties": 8,
-        "innings_bowl": 0
+        "innings_bowl": 0,
+        "not_outs": 9,
+        "balls_faced": 1156,
+        "bat_sr": 119.55,
+        "balls_bowled": 0,
+        "economy": 0.0
+      },
+      "T20": {
+        "matches": 267,
+        "innings_bat": 260,
+        "not_outs": 23,
+        "runs": 6937,
+        "bat_avg": 29.27,
+        "balls_faced": 5487,
+        "bat_sr": 126.43,
+        "hundreds": 0,
+        "fifties": 43,
+        "wickets": 0,
+        "bowl_avg": 0.0,
+        "economy": 0.0,
+        "balls_bowled": 0,
+        "innings_bowl": 0,
+        "five_wickets": 0
       }
     },
     "espn_id": "50710"
@@ -584,7 +712,12 @@
         "stumpings": 0,
         "innings_bat": 252,
         "fifties": 50,
-        "innings_bowl": 0
+        "innings_bowl": 22,
+        "not_outs": 15,
+        "balls_faced": 22959,
+        "bat_sr": 51.45,
+        "balls_bowled": 589,
+        "economy": 3.15
       },
       "ODI": {
         "matches": 448,
@@ -600,7 +733,12 @@
         "stumpings": 0,
         "innings_bat": 418,
         "fifties": 77,
-        "innings_bowl": 0
+        "innings_bowl": 28,
+        "not_outs": 39,
+        "balls_faced": 16020,
+        "bat_sr": 78.96,
+        "balls_bowled": 593,
+        "economy": 5.69
       },
       "T20I": {
         "matches": 55,
@@ -616,7 +754,29 @@
         "stumpings": 0,
         "innings_bat": 55,
         "fifties": 9,
-        "innings_bowl": 0
+        "innings_bowl": 1,
+        "not_outs": 8,
+        "balls_faced": 1121,
+        "bat_sr": 133.18,
+        "balls_bowled": 6,
+        "economy": 8.0
+      },
+      "T20": {
+        "matches": 222,
+        "innings_bat": 214,
+        "not_outs": 27,
+        "runs": 5479,
+        "bat_avg": 29.3,
+        "balls_faced": 4150,
+        "bat_sr": 132.02,
+        "hundreds": 3,
+        "fifties": 36,
+        "wickets": 3,
+        "bowl_avg": 32.33,
+        "economy": 7.76,
+        "balls_bowled": 75,
+        "innings_bowl": 5,
+        "five_wickets": 0
       }
     },
     "espn_id": "49289"
@@ -642,7 +802,12 @@
         "stumpings": 0,
         "innings_bat": 286,
         "fifties": 63,
-        "innings_bowl": 0
+        "innings_bowl": 5,
+        "not_outs": 32,
+        "balls_faced": 31258,
+        "bat_sr": 42.51,
+        "balls_bowled": 120,
+        "economy": 1.95
       },
       "ODI": {
         "matches": 344,
@@ -658,7 +823,12 @@
         "stumpings": 14,
         "innings_bat": 318,
         "fifties": 83,
-        "innings_bowl": 0
+        "innings_bowl": 8,
+        "not_outs": 40,
+        "balls_faced": 15285,
+        "bat_sr": 71.23,
+        "balls_bowled": 186,
+        "economy": 5.48
       },
       "T20I": {
         "matches": 1,
@@ -674,7 +844,29 @@
         "stumpings": 0,
         "innings_bat": 1,
         "fifties": 0,
-        "innings_bowl": 0
+        "innings_bowl": 0,
+        "not_outs": 0,
+        "balls_faced": 21,
+        "bat_sr": 147.61,
+        "balls_bowled": 0,
+        "economy": 0.0
+      },
+      "T20": {
+        "matches": 109,
+        "innings_bat": 101,
+        "not_outs": 7,
+        "runs": 2586,
+        "bat_avg": 27.51,
+        "balls_faced": 2271,
+        "bat_sr": 113.87,
+        "hundreds": 0,
+        "fifties": 13,
+        "wickets": 0,
+        "bowl_avg": 0.0,
+        "economy": 0.0,
+        "balls_bowled": 0,
+        "innings_bowl": 0,
+        "five_wickets": 0
       }
     },
     "espn_id": "28114"
@@ -1273,7 +1465,12 @@
         "stumpings": 0,
         "innings_bat": 147,
         "fifties": 7,
-        "innings_bowl": 0
+        "innings_bowl": 181,
+        "not_outs": 19,
+        "balls_faced": 0,
+        "bat_sr": 0.0,
+        "balls_bowled": 22627,
+        "economy": 2.59
       },
       "ODI": {
         "matches": 356,
@@ -1289,7 +1486,12 @@
         "stumpings": 0,
         "innings_bat": 280,
         "fifties": 6,
-        "innings_bowl": 0
+        "innings_bowl": 351,
+        "not_outs": 55,
+        "balls_faced": 0,
+        "bat_sr": 0.0,
+        "balls_bowled": 18186,
+        "economy": 3.89
       }
     },
     "espn_id": "43547"
@@ -2279,7 +2481,12 @@
         "stumpings": 0,
         "innings_bat": 280,
         "fifties": 58,
-        "innings_bowl": 0
+        "innings_bowl": 272,
+        "not_outs": 40,
+        "balls_faced": 28903,
+        "bat_sr": 45.97,
+        "balls_bowled": 20232,
+        "economy": 2.82
       },
       "ODI": {
         "matches": 328,
@@ -2295,7 +2502,12 @@
         "stumpings": 0,
         "innings_bat": 314,
         "fifties": 86,
-        "innings_bowl": 0
+        "innings_bowl": 283,
+        "not_outs": 53,
+        "balls_faced": 15885,
+        "bat_sr": 72.89,
+        "balls_bowled": 10750,
+        "economy": 4.84
       },
       "T20I": {
         "matches": 25,
@@ -2311,7 +2523,29 @@
         "stumpings": 0,
         "innings_bat": 23,
         "fifties": 5,
-        "innings_bowl": 0
+        "innings_bowl": 19,
+        "not_outs": 4,
+        "balls_faced": 558,
+        "bat_sr": 119.35,
+        "balls_bowled": 276,
+        "economy": 7.23
+      },
+      "T20": {
+        "matches": 176,
+        "innings_bat": 171,
+        "not_outs": 28,
+        "runs": 4416,
+        "bat_avg": 30.88,
+        "balls_faced": 3927,
+        "bat_sr": 112.45,
+        "hundreds": 0,
+        "fifties": 32,
+        "wickets": 114,
+        "bowl_avg": 30.54,
+        "economy": 7.61,
+        "balls_bowled": 2747,
+        "innings_bowl": 150,
+        "five_wickets": 0
       }
     },
     "espn_id": "45789"
@@ -2395,7 +2629,12 @@
         "stumpings": 0,
         "innings_bat": 130,
         "fifties": 31,
-        "innings_bowl": 0
+        "innings_bowl": 121,
+        "not_outs": 8,
+        "balls_faced": 7473,
+        "bat_sr": 61.67,
+        "balls_bowled": 15675,
+        "economy": 2.98
       },
       "ODI": {
         "matches": 247,
@@ -2411,7 +2650,12 @@
         "stumpings": 0,
         "innings_bat": 234,
         "fifties": 56,
-        "innings_bowl": 0
+        "innings_bowl": 241,
+        "not_outs": 31,
+        "balls_faced": 9138,
+        "bat_sr": 82.84,
+        "balls_bowled": 12575,
+        "economy": 4.46
       },
       "T20I": {
         "matches": 129,
@@ -2427,7 +2671,29 @@
         "stumpings": 0,
         "innings_bat": 127,
         "fifties": 13,
-        "innings_bowl": 0
+        "innings_bowl": 126,
+        "not_outs": 17,
+        "balls_faced": 2105,
+        "bat_sr": 121.18,
+        "balls_bowled": 2745,
+        "economy": 6.81
+      },
+      "T20": {
+        "matches": 470,
+        "innings_bat": 429,
+        "not_outs": 61,
+        "runs": 7805,
+        "bat_avg": 21.21,
+        "balls_faced": 6251,
+        "bat_sr": 124.86,
+        "hundreds": 0,
+        "fifties": 34,
+        "wickets": 507,
+        "bowl_avg": 21.74,
+        "economy": 6.8,
+        "balls_bowled": 9723,
+        "innings_bowl": 461,
+        "five_wickets": 5
       }
     },
     "espn_id": "56143"
@@ -2669,7 +2935,12 @@
         "stumpings": 0,
         "innings_bat": 174,
         "fifties": 23,
-        "innings_bowl": 0
+        "innings_bowl": 187,
+        "not_outs": 23,
+        "balls_faced": 7787,
+        "bat_sr": 58.18,
+        "balls_bowled": 28814,
+        "economy": 2.59
       },
       "ODI": {
         "matches": 295,
@@ -2685,7 +2956,12 @@
         "stumpings": 0,
         "innings_bat": 187,
         "fifties": 4,
-        "innings_bowl": 0
+        "innings_bowl": 277,
+        "not_outs": 57,
+        "balls_faced": 2715,
+        "bat_sr": 82.98,
+        "balls_bowled": 14060,
+        "economy": 4.12
       },
       "T20I": {
         "matches": 34,
@@ -2701,7 +2977,29 @@
         "stumpings": 0,
         "innings_bat": 22,
         "fifties": 0,
-        "innings_bowl": 0
+        "innings_bowl": 34,
+        "not_outs": 6,
+        "balls_faced": 190,
+        "bat_sr": 107.89,
+        "balls_bowled": 787,
+        "economy": 5.7
+      },
+      "T20": {
+        "matches": 143,
+        "innings_bat": 90,
+        "not_outs": 25,
+        "runs": 1041,
+        "bat_avg": 16.02,
+        "balls_faced": 870,
+        "bat_sr": 119.66,
+        "hundreds": 0,
+        "fifties": 1,
+        "wickets": 131,
+        "bowl_avg": 26.14,
+        "economy": 6.35,
+        "balls_bowled": 3236,
+        "innings_bowl": 143,
+        "five_wickets": 0
       }
     },
     "espn_id": "38710"
@@ -2727,7 +3025,12 @@
         "stumpings": 38,
         "innings_bat": 144,
         "fifties": 33,
-        "innings_bowl": 0
+        "innings_bowl": 7,
+        "not_outs": 16,
+        "balls_faced": 8249,
+        "bat_sr": 59.11,
+        "balls_bowled": 96,
+        "economy": 4.18
       },
       "ODI": {
         "matches": 350,
@@ -2743,7 +3046,12 @@
         "stumpings": 123,
         "innings_bat": 297,
         "fifties": 73,
-        "innings_bowl": 0
+        "innings_bowl": 2,
+        "not_outs": 84,
+        "balls_faced": 12303,
+        "bat_sr": 87.56,
+        "balls_bowled": 36,
+        "economy": 5.16
       },
       "T20I": {
         "matches": 98,
@@ -2759,7 +3067,29 @@
         "stumpings": 34,
         "innings_bat": 85,
         "fifties": 2,
-        "innings_bowl": 0
+        "innings_bowl": 0,
+        "not_outs": 42,
+        "balls_faced": 1282,
+        "bat_sr": 126.13,
+        "balls_bowled": 0,
+        "economy": 0.0
+      },
+      "T20": {
+        "matches": 405,
+        "innings_bat": 355,
+        "not_outs": 152,
+        "runs": 7628,
+        "bat_avg": 37.58,
+        "balls_faced": 5624,
+        "bat_sr": 135.63,
+        "hundreds": 0,
+        "fifties": 28,
+        "wickets": 0,
+        "bowl_avg": 0.0,
+        "economy": 12.5,
+        "balls_bowled": 12,
+        "innings_bowl": 1,
+        "five_wickets": 0
       }
     },
     "espn_id": "28081"
@@ -2901,7 +3231,12 @@
         "stumpings": 11,
         "innings_bat": 176,
         "fifties": 31,
-        "innings_bowl": 0
+        "innings_bowl": 8,
+        "not_outs": 9,
+        "balls_faced": 9989,
+        "bat_sr": 64.6,
+        "balls_bowled": 175,
+        "economy": 3.01
       },
       "ODI": {
         "matches": 260,
@@ -2917,7 +3252,12 @@
         "stumpings": 15,
         "innings_bat": 228,
         "fifties": 32,
-        "innings_bowl": 0
+        "innings_bowl": 0,
+        "not_outs": 28,
+        "balls_faced": 6312,
+        "bat_sr": 96.37,
+        "balls_bowled": 0,
+        "economy": 0.0
       },
       "T20I": {
         "matches": 71,
@@ -2933,7 +3273,29 @@
         "stumpings": 8,
         "innings_bat": 70,
         "fifties": 13,
-        "innings_bowl": 0
+        "innings_bowl": 0,
+        "not_outs": 10,
+        "balls_faced": 1571,
+        "bat_sr": 136.21,
+        "balls_bowled": 0,
+        "economy": 0.0
+      },
+      "T20": {
+        "matches": 370,
+        "innings_bat": 364,
+        "not_outs": 33,
+        "runs": 9922,
+        "bat_avg": 29.98,
+        "balls_faced": 7269,
+        "bat_sr": 136.5,
+        "hundreds": 7,
+        "fifties": 55,
+        "wickets": 0,
+        "bowl_avg": 0.0,
+        "economy": 13.0,
+        "balls_bowled": 6,
+        "innings_bowl": 1,
+        "five_wickets": 0
       }
     },
     "espn_id": "37737"
@@ -2959,7 +3321,12 @@
         "stumpings": 1,
         "innings_bat": 100,
         "fifties": 18,
-        "innings_bowl": 0
+        "innings_bowl": 0,
+        "not_outs": 9,
+        "balls_faced": 5365,
+        "bat_sr": 54.18,
+        "balls_bowled": 0,
+        "economy": 0.0
       },
       "ODI": {
         "matches": 199,
@@ -2975,7 +3342,12 @@
         "stumpings": 39,
         "innings_bat": 171,
         "fifties": 29,
-        "innings_bowl": 0
+        "innings_bowl": 0,
+        "not_outs": 30,
+        "balls_faced": 4787,
+        "bat_sr": 115.2,
+        "balls_bowled": 0,
+        "economy": 0.0
       },
       "T20I": {
         "matches": 155,
@@ -2991,7 +3363,29 @@
         "stumpings": 19,
         "innings_bat": 143,
         "fifties": 28,
-        "innings_bowl": 0
+        "innings_bowl": 0,
+        "not_outs": 23,
+        "balls_faced": 2732,
+        "bat_sr": 147.76,
+        "balls_bowled": 0,
+        "economy": 0.0
+      },
+      "T20": {
+        "matches": 512,
+        "innings_bat": 482,
+        "not_outs": 71,
+        "runs": 14381,
+        "bat_avg": 34.99,
+        "balls_faced": 9823,
+        "bat_sr": 146.4,
+        "hundreds": 8,
+        "fifties": 102,
+        "wickets": 0,
+        "bowl_avg": 0.0,
+        "economy": 0.0,
+        "balls_bowled": 0,
+        "innings_bowl": 0,
+        "five_wickets": 0
       }
     },
     "espn_id": "308967"
@@ -3249,7 +3643,12 @@
         "stumpings": 0,
         "innings_bat": 48,
         "fifties": 8,
-        "innings_bowl": 0
+        "innings_bowl": 47,
+        "not_outs": 1,
+        "balls_faced": 1973,
+        "bat_sr": 86.97,
+        "balls_bowled": 3194,
+        "economy": 3.21
       },
       "ODI": {
         "matches": 398,
@@ -3265,7 +3664,12 @@
         "stumpings": 0,
         "innings_bat": 369,
         "fifties": 39,
-        "innings_bowl": 0
+        "innings_bowl": 372,
+        "not_outs": 27,
+        "balls_faced": 6892,
+        "bat_sr": 117.0,
+        "balls_bowled": 17670,
+        "economy": 4.62
       },
       "T20I": {
         "matches": 99,
@@ -3281,7 +3685,29 @@
         "stumpings": 0,
         "innings_bat": 91,
         "fifties": 4,
-        "innings_bowl": 0
+        "innings_bowl": 97,
+        "not_outs": 12,
+        "balls_faced": 944,
+        "bat_sr": 150.0,
+        "balls_bowled": 2168,
+        "economy": 6.63
+      },
+      "T20": {
+        "matches": 329,
+        "innings_bat": 279,
+        "not_outs": 38,
+        "runs": 4399,
+        "bat_avg": 18.25,
+        "balls_faced": 2858,
+        "bat_sr": 153.92,
+        "hundreds": 1,
+        "fifties": 10,
+        "wickets": 347,
+        "bowl_avg": 22.79,
+        "economy": 6.78,
+        "balls_bowled": 6994,
+        "innings_bowl": 323,
+        "five_wickets": 2
       }
     },
     "espn_id": "42639"
@@ -3713,7 +4139,12 @@
         "stumpings": 0,
         "innings_bat": 182,
         "fifties": 37,
-        "innings_bowl": 0
+        "innings_bowl": 104,
+        "not_outs": 11,
+        "balls_faced": 11970,
+        "bat_sr": 60.26,
+        "balls_bowled": 7109,
+        "economy": 2.63
       },
       "ODI": {
         "matches": 301,
@@ -3729,7 +4160,12 @@
         "stumpings": 0,
         "innings_bat": 294,
         "fifties": 54,
-        "innings_bowl": 0
+        "innings_bowl": 199,
+        "not_outs": 17,
+        "balls_faced": 12019,
+        "bat_sr": 87.19,
+        "balls_bowled": 7424,
+        "economy": 4.78
       },
       "T20I": {
         "matches": 79,
@@ -3745,7 +4181,29 @@
         "stumpings": 0,
         "innings_bat": 75,
         "fifties": 14,
-        "innings_bowl": 0
+        "innings_bowl": 30,
+        "not_outs": 7,
+        "balls_faced": 1381,
+        "bat_sr": 137.5,
+        "balls_bowled": 381,
+        "economy": 6.92
+      },
+      "T20": {
+        "matches": 463,
+        "innings_bat": 455,
+        "not_outs": 53,
+        "runs": 14562,
+        "bat_avg": 36.22,
+        "balls_faced": 10060,
+        "bat_sr": 144.75,
+        "hundreds": 22,
+        "fifties": 88,
+        "wickets": 83,
+        "bowl_avg": 31.54,
+        "economy": 7.62,
+        "balls_bowled": 2061,
+        "innings_bowl": 145,
+        "five_wickets": 0
       }
     },
     "espn_id": "51880"
@@ -3771,7 +4229,12 @@
         "stumpings": 0,
         "innings_bat": 116,
         "fifties": 18,
-        "innings_bowl": 0
+        "innings_bowl": 16,
+        "not_outs": 10,
+        "balls_faced": 7538,
+        "bat_sr": 57.05,
+        "balls_bowled": 383,
+        "economy": 3.5
       },
       "ODI": {
         "matches": 285,
@@ -3787,7 +4250,12 @@
         "stumpings": 0,
         "innings_bat": 277,
         "fifties": 62,
-        "innings_bowl": 0
+        "innings_bowl": 40,
+        "not_outs": 37,
+        "balls_faced": 12606,
+        "bat_sr": 92.97,
+        "balls_bowled": 610,
+        "economy": 5.24
       },
       "T20I": {
         "matches": 159,
@@ -3803,7 +4271,29 @@
         "stumpings": 0,
         "innings_bat": 151,
         "fifties": 32,
-        "innings_bowl": 0
+        "innings_bowl": 9,
+        "not_outs": 19,
+        "balls_faced": 3003,
+        "bat_sr": 140.89,
+        "balls_bowled": 68,
+        "economy": 9.97
+      },
+      "T20": {
+        "matches": 472,
+        "innings_bat": 459,
+        "not_outs": 54,
+        "runs": 12531,
+        "bat_avg": 30.94,
+        "balls_faced": 9238,
+        "bat_sr": 135.65,
+        "hundreds": 8,
+        "fifties": 84,
+        "wickets": 29,
+        "bowl_avg": 28.62,
+        "economy": 7.84,
+        "balls_bowled": 635,
+        "innings_bowl": 59,
+        "five_wickets": 0
       }
     },
     "espn_id": "34102"
@@ -3887,7 +4377,12 @@
         "stumpings": 0,
         "innings_bat": 196,
         "fifties": 35,
-        "innings_bowl": 0
+        "innings_bowl": 8,
+        "not_outs": 24,
+        "balls_faced": 12957,
+        "bat_sr": 59.29,
+        "balls_bowled": 99,
+        "economy": 2.9
       },
       "ODI": {
         "matches": 236,
@@ -3903,7 +4398,12 @@
         "stumpings": 0,
         "innings_bat": 220,
         "fifties": 51,
-        "innings_bowl": 0
+        "innings_bowl": 4,
+        "not_outs": 39,
+        "balls_faced": 10330,
+        "bat_sr": 83.32,
+        "balls_bowled": 42,
+        "economy": 5.0
       },
       "T20I": {
         "matches": 106,
@@ -3919,7 +4419,29 @@
         "stumpings": 0,
         "innings_bat": 97,
         "fifties": 7,
-        "innings_bowl": 0
+        "innings_bowl": 0,
+        "not_outs": 22,
+        "balls_faced": 1611,
+        "bat_sr": 121.29,
+        "balls_bowled": 0,
+        "economy": 0.0
+      },
+      "T20": {
+        "matches": 302,
+        "innings_bat": 284,
+        "not_outs": 68,
+        "runs": 6604,
+        "bat_avg": 30.57,
+        "balls_faced": 5062,
+        "bat_sr": 130.46,
+        "hundreds": 1,
+        "fifties": 33,
+        "wickets": 8,
+        "bowl_avg": 35.0,
+        "economy": 9.03,
+        "balls_bowled": 186,
+        "innings_bowl": 15,
+        "five_wickets": 0
       }
     },
     "espn_id": "38699"
@@ -5844,9 +6366,14 @@
         "five_wickets": 0,
         "catches": 114,
         "stumpings": 15,
-        "innings_bat": 188,
+        "innings_bat": 190,
         "fifties": 29,
-        "innings_bowl": 0
+        "innings_bowl": 0,
+        "not_outs": 16,
+        "balls_faced": 14012,
+        "bat_sr": 48.57,
+        "balls_bowled": 0,
+        "economy": 0.0
       },
       "ODI": {
         "matches": 274,
@@ -5862,7 +6389,12 @@
         "stumpings": 56,
         "innings_bat": 256,
         "fifties": 49,
-        "innings_bowl": 0
+        "innings_bowl": 0,
+        "not_outs": 42,
+        "balls_faced": 9780,
+        "bat_sr": 79.7,
+        "balls_bowled": 0,
+        "economy": 0.0
       },
       "T20I": {
         "matches": 102,
@@ -5878,7 +6410,29 @@
         "stumpings": 30,
         "innings_bat": 93,
         "fifties": 6,
-        "innings_bowl": 0
+        "innings_bowl": 0,
+        "not_outs": 16,
+        "balls_faced": 1304,
+        "bat_sr": 115.03,
+        "balls_bowled": 0,
+        "economy": 0.0
+      },
+      "T20": {
+        "matches": 301,
+        "innings_bat": 276,
+        "not_outs": 64,
+        "runs": 6248,
+        "bat_avg": 29.47,
+        "balls_faced": 4979,
+        "bat_sr": 125.49,
+        "hundreds": 0,
+        "fifties": 35,
+        "wickets": 0,
+        "bowl_avg": 0.0,
+        "economy": 0.0,
+        "balls_bowled": 0,
+        "innings_bowl": 0,
+        "five_wickets": 0
       }
     },
     "espn_id": "56029"
@@ -5904,7 +6458,12 @@
         "stumpings": 1,
         "innings_bat": 94,
         "fifties": 16,
-        "innings_bowl": 0
+        "innings_bowl": 66,
+        "not_outs": 7,
+        "balls_faced": 5456,
+        "bat_sr": 53.4,
+        "balls_bowled": 3423,
+        "economy": 3.43
       },
       "ODI": {
         "matches": 239,
@@ -5920,7 +6479,12 @@
         "stumpings": 0,
         "innings_bat": 209,
         "fifties": 32,
-        "innings_bowl": 0
+        "innings_bowl": 153,
+        "not_outs": 53,
+        "balls_faced": 7327,
+        "bat_sr": 77.64,
+        "balls_bowled": 4380,
+        "economy": 5.21
       },
       "T20I": {
         "matches": 141,
@@ -5936,7 +6500,29 @@
         "stumpings": 0,
         "innings_bat": 130,
         "fifties": 8,
-        "innings_bowl": 0
+        "innings_bowl": 80,
+        "not_outs": 26,
+        "balls_faced": 2082,
+        "bat_sr": 117.38,
+        "balls_bowled": 950,
+        "economy": 7.16
+      },
+      "T20": {
+        "matches": 359,
+        "innings_bat": 321,
+        "not_outs": 68,
+        "runs": 6464,
+        "bat_avg": 25.55,
+        "balls_faced": 5338,
+        "bat_sr": 121.09,
+        "hundreds": 0,
+        "fifties": 26,
+        "wickets": 135,
+        "bowl_avg": 25.29,
+        "economy": 7.07,
+        "balls_bowled": 2897,
+        "innings_bowl": 210,
+        "five_wickets": 0
       }
     },
     "espn_id": "56025"
@@ -6161,7 +6747,12 @@
         "stumpings": 0,
         "innings_bat": 188,
         "fifties": 31,
-        "innings_bowl": 0
+        "innings_bowl": 140,
+        "not_outs": 14,
+        "balls_faced": 10698,
+        "bat_sr": 65.18,
+        "balls_bowled": 8188,
+        "economy": 2.46
       },
       "ODI": {
         "matches": 445,
@@ -6177,7 +6768,12 @@
         "stumpings": 0,
         "innings_bat": 433,
         "fifties": 68,
-        "innings_bowl": 0
+        "innings_bowl": 368,
+        "not_outs": 18,
+        "balls_faced": 14725,
+        "bat_sr": 91.2,
+        "balls_bowled": 14874,
+        "economy": 4.78
       },
       "T20I": {
         "matches": 31,
@@ -6193,7 +6789,29 @@
         "stumpings": 0,
         "innings_bat": 30,
         "fifties": 4,
-        "innings_bowl": 0
+        "innings_bowl": 24,
+        "not_outs": 3,
+        "balls_faced": 487,
+        "bat_sr": 129.15,
+        "balls_bowled": 371,
+        "economy": 7.37
+      },
+      "T20": {
+        "matches": 111,
+        "innings_bat": 109,
+        "not_outs": 7,
+        "runs": 2317,
+        "bat_avg": 22.72,
+        "balls_faced": 1654,
+        "bat_sr": 140.08,
+        "hundreds": 1,
+        "fifties": 12,
+        "wickets": 77,
+        "bowl_avg": 25.75,
+        "economy": 7.47,
+        "balls_bowled": 1593,
+        "innings_bowl": 92,
+        "five_wickets": 0
       }
     },
     "espn_id": "49209"
@@ -6219,7 +6837,12 @@
         "stumpings": 0,
         "innings_bat": 145,
         "fifties": 23,
-        "innings_bowl": 0
+        "innings_bowl": 76,
+        "not_outs": 11,
+        "balls_faced": 8379,
+        "bat_sr": 65.54,
+        "balls_bowled": 3385,
+        "economy": 3.03
       },
       "ODI": {
         "matches": 330,
@@ -6235,7 +6858,12 @@
         "stumpings": 1,
         "innings_bat": 303,
         "fifties": 47,
-        "innings_bowl": 0
+        "innings_bowl": 204,
+        "not_outs": 41,
+        "balls_faced": 11933,
+        "bat_sr": 86.23,
+        "balls_bowled": 5880,
+        "economy": 4.87
       },
       "T20I": {
         "matches": 80,
@@ -6251,7 +6879,29 @@
         "stumpings": 2,
         "innings_bat": 79,
         "fifties": 13,
-        "innings_bowl": 0
+        "innings_bowl": 25,
+        "not_outs": 12,
+        "balls_faced": 1567,
+        "bat_sr": 120.54,
+        "balls_bowled": 258,
+        "economy": 7.27
+      },
+      "T20": {
+        "matches": 221,
+        "innings_bat": 217,
+        "not_outs": 25,
+        "runs": 5193,
+        "bat_avg": 27.05,
+        "balls_faced": 4228,
+        "bat_sr": 122.82,
+        "hundreds": 1,
+        "fifties": 34,
+        "wickets": 64,
+        "bowl_avg": 29.56,
+        "economy": 7.26,
+        "balls_bowled": 1564,
+        "innings_bowl": 116,
+        "five_wickets": 0
       }
     },
     "espn_id": "48472"
@@ -6451,7 +7101,12 @@
         "stumpings": 0,
         "innings_bat": 6,
         "fifties": 0,
-        "innings_bowl": 0
+        "innings_bowl": 5,
+        "not_outs": 0,
+        "balls_faced": 68,
+        "bat_sr": 48.52,
+        "balls_bowled": 546,
+        "economy": 2.79
       },
       "ODI": {
         "matches": 178,
@@ -6467,7 +7122,12 @@
         "stumpings": 0,
         "innings_bat": 156,
         "fifties": 18,
-        "innings_bowl": 0
+        "innings_bowl": 167,
+        "not_outs": 18,
+        "balls_faced": 4308,
+        "bat_sr": 88.02,
+        "balls_bowled": 8054,
+        "economy": 4.32
       },
       "T20I": {
         "matches": 152,
@@ -6483,7 +7143,29 @@
         "stumpings": 0,
         "innings_bat": 140,
         "fifties": 7,
-        "innings_bowl": 0
+        "innings_bowl": 138,
+        "not_outs": 30,
+        "balls_faced": 1795,
+        "bat_sr": 136.37,
+        "balls_bowled": 2482,
+        "economy": 7.31
+      },
+      "T20": {
+        "matches": 486,
+        "innings_bat": 405,
+        "not_outs": 83,
+        "runs": 6859,
+        "bat_avg": 21.3,
+        "balls_faced": 5108,
+        "bat_sr": 134.28,
+        "hundreds": 0,
+        "fifties": 18,
+        "wickets": 411,
+        "bowl_avg": 24.72,
+        "economy": 0.0,
+        "balls_bowled": 0,
+        "innings_bowl": 458,
+        "five_wickets": 1
       }
     },
     "espn_id": "25913"
@@ -6899,7 +7581,12 @@
         "stumpings": 0,
         "innings_bat": 278,
         "fifties": 52,
-        "innings_bowl": 0
+        "innings_bowl": 161,
+        "not_outs": 40,
+        "balls_faced": 9924,
+        "bat_sr": 87.67,
+        "balls_bowled": 5048,
+        "economy": 5.1
       },
       "Test": {
         "matches": 40,
@@ -6915,7 +7602,12 @@
         "stumpings": 0,
         "innings_bat": 62,
         "fifties": 11,
-        "innings_bowl": 0
+        "innings_bowl": 35,
+        "not_outs": 6,
+        "balls_faced": 3277,
+        "bat_sr": 57.97,
+        "balls_bowled": 931,
+        "economy": 3.52
       },
       "T20I": {
         "matches": 58,
@@ -6931,7 +7623,29 @@
         "stumpings": 0,
         "innings_bat": 51,
         "fifties": 8,
-        "innings_bowl": 0
+        "innings_bowl": 31,
+        "not_outs": 9,
+        "balls_faced": 863,
+        "bat_sr": 136.38,
+        "balls_bowled": 424,
+        "economy": 7.06
+      },
+      "T20": {
+        "matches": 231,
+        "innings_bat": 216,
+        "not_outs": 27,
+        "runs": 4857,
+        "bat_avg": 25.7,
+        "balls_faced": 3772,
+        "bat_sr": 128.76,
+        "hundreds": 0,
+        "fifties": 27,
+        "wickets": 80,
+        "bowl_avg": 24.86,
+        "economy": 7.47,
+        "balls_bowled": 1597,
+        "innings_bowl": 130,
+        "five_wickets": 0
       }
     },
     "espn_id": "36084"
@@ -9246,7 +9960,12 @@
         "stumpings": 0,
         "innings_bat": 24,
         "fifties": 3,
-        "innings_bowl": 0
+        "innings_bowl": 0,
+        "not_outs": 1,
+        "balls_faced": 1278,
+        "bat_sr": 54.77,
+        "balls_bowled": 0,
+        "economy": 0.0
       },
       "ODI": {
         "matches": 248,
@@ -9262,7 +9981,12 @@
         "stumpings": 0,
         "innings_bat": 230,
         "fifties": 47,
-        "innings_bowl": 0
+        "innings_bowl": 0,
+        "not_outs": 34,
+        "balls_faced": 8447,
+        "bat_sr": 91.16,
+        "balls_bowled": 0,
+        "economy": 0.0
       },
       "T20I": {
         "matches": 115,
@@ -9278,7 +10002,29 @@
         "stumpings": 0,
         "innings_bat": 107,
         "fifties": 14,
-        "innings_bowl": 0
+        "innings_bowl": 0,
+        "not_outs": 21,
+        "balls_faced": 1805,
+        "bat_sr": 136.17,
+        "balls_bowled": 0,
+        "economy": 0.0
+      },
+      "T20": {
+        "matches": 374,
+        "innings_bat": 350,
+        "not_outs": 51,
+        "runs": 7780,
+        "bat_avg": 26.02,
+        "balls_faced": 5912,
+        "bat_sr": 131.6,
+        "hundreds": 0,
+        "fifties": 38,
+        "wickets": 0,
+        "bowl_avg": 0.0,
+        "economy": 0.0,
+        "balls_bowled": 0,
+        "innings_bowl": 0,
+        "five_wickets": 0
       }
     },
     "espn_id": "24598"
@@ -9586,7 +10332,12 @@
         "stumpings": 0,
         "innings_bat": 20,
         "fifties": 2,
-        "innings_bowl": 0
+        "innings_bowl": 1,
+        "not_outs": 0,
+        "balls_faced": 840,
+        "bat_sr": 62.02,
+        "balls_bowled": 12,
+        "economy": 5.5
       },
       "ODI": {
         "matches": 170,
@@ -9602,7 +10353,12 @@
         "stumpings": 0,
         "innings_bat": 162,
         "fifties": 32,
-        "innings_bowl": 0
+        "innings_bowl": 76,
+        "not_outs": 3,
+        "balls_faced": 6864,
+        "bat_sr": 87.48,
+        "balls_bowled": 2441,
+        "economy": 4.77
       },
       "T20I": {
         "matches": 163,
@@ -9618,7 +10374,29 @@
         "stumpings": 0,
         "innings_bat": 160,
         "fifties": 24,
-        "innings_bowl": 0
+        "innings_bowl": 42,
+        "not_outs": 12,
+        "balls_faced": 2899,
+        "bat_sr": 134.35,
+        "balls_bowled": 546,
+        "economy": 7.46
+      },
+      "T20": {
+        "matches": 391,
+        "innings_bat": 386,
+        "not_outs": 19,
+        "runs": 9074,
+        "bat_avg": 24.72,
+        "balls_faced": 6439,
+        "bat_sr": 140.92,
+        "hundreds": 3,
+        "fifties": 56,
+        "wickets": 77,
+        "bowl_avg": 28.48,
+        "economy": 0.0,
+        "balls_bowled": 0,
+        "innings_bowl": 138,
+        "five_wickets": 0
       }
     },
     "espn_id": "303427"
@@ -10234,7 +11012,12 @@
         "stumpings": 0,
         "innings_bat": 147,
         "fifties": 21,
-        "innings_bowl": 0
+        "innings_bowl": 3,
+        "not_outs": 9,
+        "balls_faced": 0,
+        "bat_sr": 0.0,
+        "balls_bowled": 13,
+        "economy": 7.38
       },
       "ODI": {
         "matches": 334,
@@ -10250,7 +11033,12 @@
         "stumpings": 0,
         "innings_bat": 308,
         "fifties": 58,
-        "innings_bowl": 0
+        "innings_bowl": 24,
+        "not_outs": 54,
+        "balls_faced": 0,
+        "bat_sr": 0.0,
+        "balls_bowled": 552,
+        "economy": 5.2
       }
     },
     "espn_id": "26329"
@@ -10334,7 +11122,12 @@
         "stumpings": 0,
         "innings_bat": 105,
         "fifties": 12,
-        "innings_bowl": 0
+        "innings_bowl": 77,
+        "not_outs": 8,
+        "balls_faced": 6520,
+        "bat_sr": 56.01,
+        "balls_bowled": 4067,
+        "economy": 2.66
       },
       "ODI": {
         "matches": 218,
@@ -10350,7 +11143,12 @@
         "stumpings": 0,
         "innings_bat": 216,
         "fifties": 38,
-        "innings_bowl": 0
+        "innings_bowl": 177,
+        "not_outs": 15,
+        "balls_faced": 8633,
+        "bat_sr": 76.61,
+        "balls_bowled": 7733,
+        "economy": 4.18
       },
       "T20I": {
         "matches": 119,
@@ -10366,7 +11164,29 @@
         "stumpings": 0,
         "innings_bat": 108,
         "fifties": 14,
-        "innings_bowl": 0
+        "innings_bowl": 79,
+        "not_outs": 13,
+        "balls_faced": 2060,
+        "bat_sr": 122.03,
+        "balls_bowled": 1261,
+        "economy": 6.6
+      },
+      "T20": {
+        "matches": 374,
+        "innings_bat": 348,
+        "not_outs": 40,
+        "runs": 7946,
+        "bat_avg": 25.8,
+        "balls_faced": 6426,
+        "bat_sr": 123.65,
+        "hundreds": 2,
+        "fifties": 43,
+        "wickets": 202,
+        "bowl_avg": 24.01,
+        "economy": 6.44,
+        "balls_bowled": 4517,
+        "innings_bowl": 260,
+        "five_wickets": 0
       }
     },
     "espn_id": "41434"
@@ -17035,7 +17855,12 @@
         "stumpings": 0,
         "innings_bat": 60,
         "fifties": 8,
-        "innings_bowl": 0
+        "innings_bowl": 43,
+        "not_outs": 6,
+        "balls_faced": 4155,
+        "bat_sr": 45.67,
+        "balls_bowled": 2712,
+        "economy": 3.36
       },
       "ODI": {
         "matches": 287,
@@ -17051,7 +17876,12 @@
         "stumpings": 0,
         "innings_bat": 258,
         "fifties": 44,
-        "innings_bowl": 0
+        "innings_bowl": 217,
+        "not_outs": 40,
+        "balls_faced": 9199,
+        "bat_sr": 81.9,
+        "balls_bowled": 7958,
+        "economy": 4.66
       },
       "T20I": {
         "matches": 124,
@@ -17067,7 +17897,29 @@
         "stumpings": 0,
         "innings_bat": 111,
         "fifties": 9,
-        "innings_bowl": 0
+        "innings_bowl": 49,
+        "not_outs": 33,
+        "balls_faced": 1938,
+        "bat_sr": 125.64,
+        "balls_bowled": 570,
+        "economy": 7.1
+      },
+      "T20": {
+        "matches": 557,
+        "innings_bat": 515,
+        "not_outs": 138,
+        "runs": 13571,
+        "bat_avg": 36.0,
+        "balls_faced": 10665,
+        "bat_sr": 127.25,
+        "hundreds": 0,
+        "fifties": 83,
+        "wickets": 187,
+        "bowl_avg": 27.71,
+        "economy": 7.06,
+        "balls_bowled": 4404,
+        "innings_bowl": 302,
+        "five_wickets": 2
       }
     },
     "espn_id": "42657"

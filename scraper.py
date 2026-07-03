@@ -619,54 +619,151 @@ def _fetch_statsguru_allround(player_id):
     return None
 
 
-def _fetch_statsguru_batting(player_id):
-    url = f"https://stats.espncricinfo.com/ci/engine/player/{player_id}.html?class=11;template=results;type=batting"
+def _overs_to_balls(overs_text):
+    """Cricket overs notation -> balls: '110.2' = 110 overs 2 balls = 662."""
+    text = str(overs_text or "").strip()
+    m = re.match(r"^(\d+)(?:\.(\d))?$", text)
+    if not m:
+        return 0
+    return int(m.group(1)) * 6 + int(m.group(2) or 0)
+
+
+def _fetch_statsguru_summary(player_id, cls, typ):
+    """Fetch a statsguru career-summary table. Returns (headers, rows) where
+    rows are lists of cell strings, or (None, None) on failure."""
+    url = f"https://stats.espncricinfo.com/ci/engine/player/{player_id}.html?class={cls};template=results;type={typ}"
     try:
         resp = requests.get(url, headers=HEADERS, timeout=15)
         if resp.status_code != 200:
-            return {}
+            return None, None
         soup = BeautifulSoup(resp.text, "html.parser")
     except requests.RequestException:
-        return {}
+        return None, None
 
     for table in soup.find_all("table"):
         caption = table.find("caption")
         if not caption or "summary" not in caption.get_text(strip=True).lower():
             continue
-
-        rows = table.find_all("tr")
-        if len(rows) < 2:
+        trs = table.find_all("tr")
+        if len(trs) < 2:
             continue
+        headers = [c.get_text(strip=True) for c in trs[0].find_all(["th", "td"])]
+        rows = []
+        for tr in trs[1:]:
+            cells = [c.get_text(strip=True) for c in tr.find_all(["th", "td"])]
+            if cells and cells[0]:
+                rows.append(cells)
+        return headers, rows
+    return None, None
 
-        headers = [c.get_text(strip=True) for c in rows[0].find_all(["th", "td"])]
-        result = {}
-        for row in rows[1:]:
-            cells = [c.get_text(strip=True) for c in row.find_all(["th", "td"])]
-            if not cells or not cells[0]:
-                continue
 
-            fmt = None
-            for fmt_key, label in FORMAT_LABELS.items():
-                if cells[0] == label:
-                    fmt = fmt_key
-                    break
-            if not fmt:
-                continue
+def _col_getter(headers, cells):
+    def col(name):
+        try:
+            idx = headers.index(name)
+            return cells[idx] if idx < len(cells) else ""
+        except ValueError:
+            return ""
+    return col
 
-            def col(name):
-                try:
-                    idx = headers.index(name)
-                    return cells[idx] if idx < len(cells) else ""
-                except ValueError:
-                    return ""
 
-            result[fmt] = {
-                "innings_bat": _to_int(col("Inns")),
-                "fifties": _to_int(col("50")),
-            }
-        return result
+def _fetch_statsguru_batting(player_id):
+    headers, rows = _fetch_statsguru_summary(player_id, 11, "batting")
+    if not headers:
+        return {}
+    result = {}
+    for cells in rows:
+        fmt = next((k for k, label in FORMAT_LABELS.items() if cells[0] == label), None)
+        if not fmt:
+            continue
+        col = _col_getter(headers, cells)
+        result[fmt] = {
+            "innings_bat": _to_int(col("Inns")),
+            "fifties": _to_int(col("50")),
+            "not_outs": _to_int(col("NO")),
+            "balls_faced": _to_int(col("BF")),
+            "bat_sr": _to_float(col("SR")),
+        }
+    return result
 
-    return {}
+
+def _fetch_statsguru_bowling(player_id):
+    headers, rows = _fetch_statsguru_summary(player_id, 11, "bowling")
+    if not headers:
+        return {}
+    result = {}
+    for cells in rows:
+        fmt = next((k for k, label in FORMAT_LABELS.items() if cells[0] == label), None)
+        if not fmt:
+            continue
+        col = _col_getter(headers, cells)
+        result[fmt] = {
+            "innings_bowl": _to_int(col("Inns")),
+            "balls_bowled": _overs_to_balls(col("Overs")),
+            "economy": _to_float(col("Econ")),
+        }
+    return result
+
+
+# Statsguru class=6 ("all Twenty20") career summaries group by TEAM first, then
+# by opposition ("v X"), host ("in X") and home/away — sum only the team rows.
+_T20_NON_TEAM = re.compile(r"^(v |in |home$|away$|neutral)", re.IGNORECASE)
+
+
+def _sum_t20_rows(headers, rows, cols_int, cols_balls=()):
+    totals = {c: 0 for c in list(cols_int) + list(cols_balls)}
+    for cells in rows:
+        if _T20_NON_TEAM.match(cells[0]):
+            break
+        col = _col_getter(headers, cells)
+        for c in cols_int:
+            totals[c] += _to_int(col(c))
+        for c in cols_balls:
+            totals[c] += _overs_to_balls(col(c))
+    return totals
+
+
+def fetch_all_t20_stats(player_id):
+    """Combined career stats across ALL T20 cricket (T20Is + IPL + leagues),
+    from statsguru class=6. Returns a format-block dict or None."""
+    bh, brows = _fetch_statsguru_summary(player_id, 6, "batting")
+    if not bh:
+        return None
+    bat = _sum_t20_rows(bh, brows, ["Mat", "Inns", "NO", "Runs", "BF", "100", "50"])
+    if bat["Mat"] == 0:
+        return None
+
+    dismissals = max(bat["Inns"] - bat["NO"], 0)
+    block = {
+        "matches": bat["Mat"],
+        "innings_bat": bat["Inns"],
+        "not_outs": bat["NO"],
+        "runs": bat["Runs"],
+        "bat_avg": round(bat["Runs"] / dismissals, 2) if dismissals else 0.0,
+        "balls_faced": bat["BF"],
+        "bat_sr": round(bat["Runs"] * 100.0 / bat["BF"], 2) if bat["BF"] else 0.0,
+        "hundreds": bat["100"],
+        "fifties": bat["50"],
+        "wickets": 0,
+        "bowl_avg": 0.0,
+        "economy": 0.0,
+        "balls_bowled": 0,
+        "innings_bowl": 0,
+        "five_wickets": 0,
+    }
+
+    wh, wrows = _fetch_statsguru_summary(player_id, 6, "bowling")
+    if wh:
+        bowl = _sum_t20_rows(wh, wrows, ["Inns", "Runs", "Wkts", "5"], cols_balls=["Overs"])
+        block.update({
+            "wickets": bowl["Wkts"],
+            "bowl_avg": round(bowl["Runs"] / bowl["Wkts"], 2) if bowl["Wkts"] else 0.0,
+            "economy": round(bowl["Runs"] * 6.0 / bowl["Overs"], 2) if bowl["Overs"] else 0.0,
+            "balls_bowled": bowl["Overs"],
+            "innings_bowl": bowl["Inns"],
+            "five_wickets": bowl["5"],
+        })
+    return block
 
 
 def fetch_player_profile_espn(player_id, search_full_name=None, search_country=None):
@@ -675,9 +772,9 @@ def fetch_player_profile_espn(player_id, search_full_name=None, search_country=N
         return None
 
     allround = _fetch_statsguru_allround(player_id)
+    batting_extra = _fetch_statsguru_batting(player_id)
 
     if not allround:
-        batting_extra = _fetch_statsguru_batting(player_id)
         if not batting_extra:
             return None
         allround = {}
@@ -694,17 +791,23 @@ def fetch_player_profile_espn(player_id, search_full_name=None, search_country=N
                 "five_wickets": 0,
                 "catches": 0,
                 "stumpings": 0,
-                "innings_bat": extra.get("innings_bat", 0),
-                "fifties": extra.get("fifties", 0),
                 "innings_bowl": 0,
             }
-    else:
-        batting_extra = _fetch_statsguru_batting(player_id)
-        for fmt, stats in allround.items():
-            extra = batting_extra.get(fmt, {})
-            stats["innings_bat"] = extra.get("innings_bat", 0)
-            stats["fifties"] = extra.get("fifties", 0)
-            stats.setdefault("innings_bowl", 0)
+
+    bowling_extra = _fetch_statsguru_bowling(player_id)
+    for fmt, stats in allround.items():
+        stats.update(batting_extra.get(fmt, {}))
+        stats.setdefault("innings_bat", 0)
+        stats.setdefault("fifties", 0)
+        stats.update(bowling_extra.get(fmt, {}))
+        stats.setdefault("innings_bowl", 0)
+
+    # Combined all-T20 block (T20Is + IPL + other leagues) — the simulation's
+    # stats source for T20 games; constraints keep using the T20I block.
+    if "T20I" in allround:
+        t20_all = fetch_all_t20_stats(player_id)
+        if t20_all:
+            allround["T20"] = t20_all
 
     role = _determine_role(allround, metadata["bowl_style"])
 
@@ -720,9 +823,11 @@ def fetch_player_profile_espn(player_id, search_full_name=None, search_country=N
 
 
 def _determine_role(formats, bowl_style):
-    total_runs = sum(f.get("runs", 0) for f in formats.values())
-    total_wickets = sum(f.get("wickets", 0) for f in formats.values())
-    total_stumpings = sum(f.get("stumpings", 0) for f in formats.values())
+    # International formats only — the combined "T20" block would double-count.
+    intl = [f for k, f in formats.items() if k in FORMAT_LABELS]
+    total_runs = sum(f.get("runs", 0) for f in intl)
+    total_wickets = sum(f.get("wickets", 0) for f in intl)
+    total_stumpings = sum(f.get("stumpings", 0) for f in intl)
 
     if total_stumpings > 5:
         return "Wicket-keeper"
