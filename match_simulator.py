@@ -308,16 +308,27 @@ def _match_summary_text(m):
     return txt
 
 
+def _innings_break_line(m):
+    inn1, inn2 = m["innings"][0], m["innings"][1]
+    return (f"{inn1['batting_team']} scored {inn1['total']}/{inn1['wickets']} — "
+            f"{inn2['batting_team']} needs {inn1['total'] + 1} to win")
+
+
+def _lo_overs(inn):
+    return engine.overs_notation(inn.get("balls", int(round(inn["overs"] * 6))))
+
+
 def _lo_segment_facts(m):
     inn1, inn2 = m["innings"][0], m["innings"][1]
     f1 = "\n".join([
         f"TOSS: {m['toss']}",
-        f"{inn1['batting_team']} {inn1['total']}/{inn1['wickets']} ({inn1['overs']} overs)",
+        f"{inn1['batting_team']} {inn1['total']}/{inn1['wickets']} ({_lo_overs(inn1)} overs)",
         f"Top scorers: {_render_bat_top(inn1)}",
         f"Key bowlers: {_render_bowl_top(inn1)}",
+        f"TARGET: {_innings_break_line(m)}",
     ])
     f2 = "\n".join([
-        f"{inn2['batting_team']} {inn2['total']}/{inn2['wickets']} ({inn2['overs']} overs)",
+        f"{inn2['batting_team']} {inn2['total']}/{inn2['wickets']} ({_lo_overs(inn2)} overs)",
         f"Top scorers: {_render_bat_top(inn2)}",
         f"Key bowlers: {_render_bowl_top(inn2)}",
         "",
@@ -383,20 +394,87 @@ def _narrate_jobs(jobs, max_workers=6):
 
 
 def _serialize_innings(innings_list):
+    """Full scorecards: every batsman who batted, the did-not-bat list, and
+    every bowler. Overs are cricket-notation strings, exact balls included."""
     out = []
     for inn in innings_list:
+        balls = inn.get("balls", int(round(inn["overs"] * 6)))
         out.append({
             "batting_team": inn["batting_team"],
             "bowling_team": inn["bowling_team"],
             "total": inn["total"],
             "wickets": inn["wickets"],
-            "overs": inn["overs"],
+            "overs": engine.overs_notation(balls),
+            "balls": balls,
             "batting": [{"name": b["name"], "runs": b["runs"], "balls": b["balls"], "out": b["out"]}
-                        for b in inn["batting"][:5]],
-            "bowling": [{"name": b["name"], "wickets": b["wickets"], "runs": b["runs"], "overs": b["overs"]}
-                        for b in inn["bowling"][:4]],
+                        for b in inn["batting"]],
+            "did_not_bat": inn.get("did_not_bat", []),
+            "bowling": [{"name": b["name"], "wickets": b["wickets"], "runs": b["runs"],
+                         "overs": b["overs"] if isinstance(b["overs"], str) else engine.overs_notation(b.get("balls", b["overs"] * 6)),
+                         "balls": b.get("balls", 0)}
+                        for b in inn["bowling"]],
         })
     return out
+
+
+def _partial_innings_card(inn, st):
+    """Approximate 'at stumps' scorecard for an innings still in progress:
+    dismissed batsmen carry their final figures, the two at the crease share
+    the interpolated remainder (never exceeding their final scores), and
+    bowling figures are scaled by innings progress."""
+    wk = st["wickets"]
+    dismissed = [dict(b, out=True) for b in inn["batting"][:wk]]
+    rem = max(st["runs"] - sum(b["runs"] for b in dismissed), 0)
+
+    batting = dismissed
+    pair = inn["batting"][wk:wk + 2]
+    if pair:
+        shares = [0.6, 0.4] if len(pair) > 1 else [1.0]
+        left = rem
+        for share, b in zip(shares, pair):
+            r = min(int(round(rem * share)), b["runs"])
+            r = min(r, left)
+            left -= r
+            balls = max(int(round(b["balls"] * (r / b["runs"]))), 1) if b["runs"] else max(min(b["balls"], 6), 1)
+            batting.append({"name": b["name"], "runs": r, "balls": balls, "out": False})
+
+    frac = st["frac"]
+    w_ratio = wk / max(inn["wickets"], 1)
+    bowling = []
+    for bo in inn["bowling"]:
+        balls_so_far = int(bo.get("balls", 0) * frac // 6) * 6
+        if balls_so_far <= 0:
+            continue
+        bowling.append({
+            "name": bo["name"],
+            "balls": balls_so_far,
+            "overs": engine.overs_notation(balls_so_far),
+            "runs": int(bo["runs"] * frac),
+            "wickets": int(round(bo["wickets"] * w_ratio)),
+        })
+    # reconcile rounded wickets with the stumps count
+    diff = wk - sum(b["wickets"] for b in bowling)
+    for b in sorted(bowling, key=lambda x: -x["wickets"]):
+        if diff == 0:
+            break
+        step = 1 if diff > 0 else -1
+        if b["wickets"] + step >= 0:
+            b["wickets"] += step
+            diff -= step
+    bowling.sort(key=lambda c: (c["wickets"], c["balls"]), reverse=True)
+
+    return {
+        "batting_team": inn["batting_team"],
+        "bowling_team": inn["bowling_team"],
+        "total": st["runs"],
+        "wickets": wk,
+        "overs": engine.overs_notation(st.get("balls", 0)),
+        "balls": st.get("balls", 0),
+        "batting": batting,
+        "did_not_bat": [],
+        "bowling": bowling,
+        "partial": True,
+    }
 
 
 def _build_day_snapshots(m):
@@ -419,10 +497,18 @@ def _build_day_snapshots(m):
                     shown_innings.add(idx)
                     show_tables.append(idx)
 
+        # In-progress innings at stumps -> approximate partial card
+        partials = []
+        if not c["is_last"]:
+            for st in c.get("states", []):
+                if not st["done"] and st["idx"] not in shown_innings:
+                    partials.append(_partial_innings_card(innings[st["idx"]], st))
+
         situation = _compute_situation(stumps, innings, c["is_last"], m)
         snapshots.append({
             "stumps": stumps,
             "show_innings": sorted(show_tables),
+            "partials": partials,
             "situation": situation,
         })
     return snapshots
@@ -498,7 +584,11 @@ def _assemble_match(m, venue, match_number, segment_facts, narrations, key_prefi
         segs.append(seg_data)
     potm = m.get("potm")
     fantasy = engine.compute_fantasy_points(m)
+    innings_break = None
+    if not is_test and len(m.get("innings", [])) >= 2:
+        innings_break = _innings_break_line(m)
     return {
+        "innings_break": innings_break,
         "venue": venue,
         "match_number": match_number,
         "segments": segs,
@@ -554,10 +644,22 @@ def simulate_series_web(team1, team2, team1_name, team2_name, venue_country, gam
             jobs.append(((mi, si), seg["label"], seg["facts"], venue, m["pitch"]["desc"], game_format))
     narrations = _narrate_jobs(jobs)
 
-    # 3) Assemble each match.
+    # 3) Assemble each match, tracking the running series score.
     matches = []
+    wins = {team1_name: 0, team2_name: 0}
+    draws = 0
     for mi, (m, venue, num) in enumerate(eng_matches):
-        matches.append(_assemble_match(m, venue, num, facts_all[mi], narrations, key_prefix=mi))
+        assembled = _assemble_match(m, venue, num, facts_all[mi], narrations, key_prefix=mi)
+        w = m.get("winner")
+        if w in wins:
+            wins[w] += 1
+        else:
+            draws += 1
+        if num_matches > 1:
+            assembled["series_status"] = _series_status_line(
+                wins, draws, team1_name, team2_name,
+                final=(mi + 1 == len(eng_matches)))
+        matches.append(assembled)
 
     # 4) Series summary (Fix 2): result + Player of the Series computed in code,
     #    LLM only writes the prose over the real aggregated standings.
@@ -572,6 +674,18 @@ def simulate_series_web(team1, team2, team1_name, team2_name, venue_country, gam
 
     return {"matches": matches, "series_summary": series_summary,
             "series_fantasy": series_fantasy}
+
+
+def _series_status_line(wins, draws, t1, t2, final):
+    """Running series score after a match: 'A leads the series 2-1' etc."""
+    w1, w2 = wins[t1], wins[t2]
+    drawn = f" ({draws} drawn)" if draws else ""
+    if w1 == w2:
+        return (f"Series drawn {w1}-{w2}{drawn}" if final
+                else f"Series level at {w1}-{w2}{drawn}")
+    lead = t1 if w1 > w2 else t2
+    verb = "wins" if final else "leads"
+    return f"{lead} {verb} the series {max(w1, w2)}-{min(w1, w2)}{drawn}"
 
 
 def _build_series_summary(agg, team1_name, team2_name, game_format, num_matches):

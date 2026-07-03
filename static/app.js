@@ -781,22 +781,27 @@ function showSimulationSetup() {
 }
 
 function renderBattingTable(inn, label) {
-    const top = inn.batting.filter(b => b.runs > 0 || !b.out).slice(0, 4);
-    if (!top.length) return "";
-    let rows = top.map(b => {
+    if (!inn.batting || !inn.batting.length) return "";
+    let rows = inn.batting.map(b => {
         const notOut = !b.out ? "*" : "";
-        return `<tr><td>${b.name}</td><td class="highlight">${b.runs}${notOut}</td><td>${b.balls}</td><td>${b.balls > 0 ? Math.round(b.runs / b.balls * 100) : 0}</td></tr>`;
+        const sr = b.balls > 0 ? Math.round(b.runs / b.balls * 100) : "-";
+        return `<tr><td>${b.name}</td><td class="highlight">${b.runs}${notOut}</td><td>${b.balls}</td><td>${sr}</td></tr>`;
     }).join("");
-    return `<div class="sim-stats-card"><div class="card-header"><span class="card-label">${label} — ${inn.batting_team}</span><span class="card-score">${inn.total}/${inn.wickets}</span></div><table><tr><th>Player</th><th>R</th><th>B</th><th>SR</th></tr>${rows}</table></div>`;
+    let dnb = "";
+    if (inn.did_not_bat && inn.did_not_bat.length) {
+        dnb = `<div class="dnb-row">Did not bat: ${inn.did_not_bat.join(", ")}</div>`;
+    }
+    const oversStr = inn.overs !== undefined ? ` (${inn.overs} ov)` : "";
+    return `<div class="sim-stats-card"><div class="card-header"><span class="card-label">${label} — ${inn.batting_team}</span><span class="card-score">${inn.total}/${inn.wickets}${oversStr}</span></div><table><tr><th>Batter</th><th>R</th><th>B</th><th>SR</th></tr>${rows}</table>${dnb}</div>`;
 }
 
 function renderBowlingTable(inn, label) {
-    const top = inn.bowling.filter(b => b.wickets > 0).slice(0, 3);
-    if (!top.length) return "";
-    let rows = top.map(b => {
-        return `<tr><td>${b.name}</td><td class="highlight">${b.wickets}</td><td>${b.runs}</td><td>${b.overs}</td></tr>`;
+    if (!inn.bowling || !inn.bowling.length) return "";
+    let rows = inn.bowling.map(b => {
+        const econ = b.balls > 0 ? (b.runs * 6 / b.balls).toFixed(1) : "-";
+        return `<tr><td>${b.name}</td><td>${b.overs}</td><td>${b.runs}</td><td class="highlight">${b.wickets}</td><td>${econ}</td></tr>`;
     }).join("");
-    return `<div class="sim-stats-card"><div class="card-header"><span class="card-label">${label} — ${inn.bowling_team}</span></div><table><tr><th>Player</th><th>W</th><th>R</th><th>Ov</th></tr>${rows}</table></div>`;
+    return `<div class="sim-stats-card"><div class="card-header"><span class="card-label">${label} — ${inn.bowling_team}</span></div><table><tr><th>Bowler</th><th>O</th><th>R</th><th>W</th><th>Econ</th></tr>${rows}</table></div>`;
 }
 
 function renderFantasyTable(fantasy, title) {
@@ -945,6 +950,15 @@ async function simulateMatch() {
                                 }
                             }
                         }
+
+                        // Partial card for the innings still in progress at stumps
+                        if (snap.partials && snap.partials.length > 0) {
+                            for (const part of snap.partials) {
+                                const pDiv = document.createElement("div");
+                                pDiv.innerHTML = renderBattingTable(part, "At stumps") + renderBowlingTable(part, "Bowling so far");
+                                messagesEl.appendChild(pDiv);
+                            }
+                        }
                     }
                 }
             } else {
@@ -969,6 +983,14 @@ async function simulateMatch() {
                         narDiv.textContent = seg.narrative;
                         messagesEl.appendChild(narDiv);
                     }
+
+                    // Innings break: make the score + target unmissable
+                    if (ii === 0 && match.innings_break) {
+                        const bDiv = document.createElement("div");
+                        bDiv.className = "innings-break";
+                        bDiv.textContent = match.innings_break;
+                        messagesEl.appendChild(bDiv);
+                    }
                 }
             }
 
@@ -980,6 +1002,14 @@ async function simulateMatch() {
             // Fantasy points for this match
             const fantasyDiv = renderFantasyTable(match.fantasy, "Fantasy points — top performers");
             if (fantasyDiv) messagesEl.appendChild(fantasyDiv);
+
+            // Running series score
+            if (match.series_status) {
+                const sDiv = document.createElement("div");
+                sDiv.className = "series-status";
+                sDiv.textContent = match.series_status;
+                messagesEl.appendChild(sDiv);
+            }
         }
 
         if (series.series_summary) {

@@ -381,6 +381,36 @@ header h1 {
     font-weight: 600;
 }
 
+.innings-break {
+    margin: 10px 0;
+    padding: 10px 14px;
+    background: #1c2d1f;
+    border: 1px solid #2ea043;
+    border-radius: 6px;
+    color: #7ee787;
+    font-weight: 600;
+    font-size: 14px;
+    text-align: center;
+}
+
+.series-status {
+    margin: 10px 0;
+    padding: 8px 14px;
+    background: #21262d;
+    border-left: 3px solid #e3b341;
+    border-radius: 4px;
+    color: #e3b341;
+    font-weight: 600;
+    font-size: 13px;
+}
+
+.dnb-row {
+    padding: 6px 10px;
+    border-top: 1px solid #30363d;
+    color: #7d8590;
+    font-size: 11px;
+}
+
 .sim-stats-card table {
     width: 100%;
     font-size: 12px;

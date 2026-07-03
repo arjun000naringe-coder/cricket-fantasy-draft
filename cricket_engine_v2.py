@@ -272,21 +272,29 @@ def test_day_cards(match):
         falls.append(fl)
 
     def innings_state_at(idx, day_end):
+        """Structured stumps state for one innings; 'text' is display-ready."""
         inn = innings[idx]
         s, e = starts[idx], starts[idx] + inn["overs"]
         team = inn["batting_team"]
         if day_end >= e - 0.01:  # innings complete by now
             if inn["wickets"] >= 10:
-                return f"{team} {inn['total']} all out"
-            if inn.get("chase_done"):
-                return f"{team} {inn['total']}/{inn['wickets']}"
-            return f"{team} {inn['total']}/{inn['wickets']} (declared)"
-        # in progress
+                text = f"{team} {inn['total']} all out"
+            else:
+                text = f"{team} {inn['total']}/{inn['wickets']}"
+            return {"idx": idx, "team": team, "runs": inn["total"],
+                    "wickets": inn["wickets"], "done": True, "text": text,
+                    "frac": 1.0, "balls": inn.get("balls", int(round(inn["overs"] * 6)))}
+        # in progress — interpolate, but never show fewer runs than the
+        # already-dismissed batsmen scored (keeps partial cards consistent)
         frac = max(0.0, min(1.0, (day_end - s) / max(inn["overs"], 0.1)))
-        runs = int(round(inn["total"] * frac))
         wk = sum(1 for fo, _ in falls[idx] if fo <= day_end)
+        dismissed_runs = sum(b["runs"] for fo, b in falls[idx] if fo <= day_end)
+        runs = max(int(round(inn["total"] * frac)), dismissed_runs)
         ov = round(day_end - s, 1)
-        return f"{team} {runs}/{wk} ({ov} ov)"
+        text = f"{team} {runs}/{wk} ({overs_notation(int(round(ov * 6)))} ov)"
+        return {"idx": idx, "team": team, "runs": runs, "wickets": wk,
+                "done": False, "text": text, "frac": frac,
+                "balls": int(round(ov * 6))}
 
     cards = []
     for d in range(1, 6):
@@ -296,7 +304,8 @@ def test_day_cards(match):
         day_end = min(day_end, match_end)
         in_play = [idx for idx, inn in enumerate(innings)
                    if starts[idx] < day_end - 0.01 and starts[idx] + inn["overs"] > day_start + 0.01]
-        states = [innings_state_at(idx, day_end) for idx in in_play]
+        state_structs = [innings_state_at(idx, day_end) for idx in in_play]
+        states = [st["text"] for st in state_structs]
 
         # performers active in this day window
         bat_today, bowl_today = {}, {}
@@ -318,6 +327,7 @@ def test_day_cards(match):
         cards.append({
             "day": d,
             "stumps": states,
+            "states": state_structs,
             "in_play": in_play,
             "completed": completed,
             "top_bat": sorted(bat_today.items(), key=lambda x: -x[1])[:2],
@@ -373,8 +383,8 @@ def compute_fantasy_points(match):
                 pts += 16
             elif bo["wickets"] >= 3:
                 pts += 8
-            if fmt != "Test" and bo["overs"] >= 2:
-                econ = bo["runs"] / bo["overs"]
+            if fmt != "Test" and bo.get("balls", 0) >= 12:
+                econ = bo["runs"] * 6.0 / bo["balls"]
                 if econ <= par - 2:
                     pts += 6
                 elif econ <= par - 1:
@@ -468,6 +478,16 @@ _K_BAT, _K_BOWL = 15, 25         # confidence constants (innings / wickets)
 _BETA = 0.5                      # coupling strength (rule 21)
 
 
+def _sim_stats(player, fmt):
+    """Stats block the SIMULATION reads. For T20 games, prefer the combined
+    all-T20 record (T20Is + IPL + leagues) — far larger samples for players
+    with thin T20I careers. Constraint checking keeps using the T20I block."""
+    formats = player.get("formats", {})
+    if fmt == "T20I" and formats.get("T20", {}).get("matches"):
+        return formats["T20"]
+    return formats.get(fmt, {})
+
+
 def _role_cat(player):
     r = (player.get("role") or "").lower()
     return "all" if "all" in r else ("bowl" if "bowl" in r else "bat")
@@ -478,7 +498,7 @@ def _prior(fmt, skill, player):
 
 
 def _adj_bat(player, fmt):
-    f = _fmt(player, fmt)
+    f = _sim_stats(player, fmt)
     raw = _num(f.get("bat_avg"))
     mean = _prior(fmt, "bat", player)
     if raw <= 0:
@@ -488,7 +508,7 @@ def _adj_bat(player, fmt):
 
 
 def _adj_bowl(player, fmt):
-    f = _fmt(player, fmt)
+    f = _sim_stats(player, fmt)
     raw = _num(f.get("bowl_avg"))
     mean = _prior(fmt, "bowl", player)
     if raw <= 0:
@@ -497,12 +517,52 @@ def _adj_bowl(player, fmt):
     return (n * raw + _K_BOWL * mean) / (n + _K_BOWL)
 
 
+# --- Strike rate & economy (limited overs) ---------------------------------
+# Regressed toward role/format priors exactly like averages; sample size is
+# balls faced / balls bowled. Players not yet enriched with SR/econ data
+# simply sit at the prior.
+
+_SR_PRIOR = {
+    "T20I": {"bat": 125.0, "all": 118.0, "bowl": 95.0},
+    "ODI":  {"bat": 85.0,  "all": 82.0,  "bowl": 62.0},
+}
+_ECON_PRIOR = {"T20I": 7.9, "ODI": 5.3, "Test": 3.1}
+_K_SR_BALLS, _K_ECON_BALLS = 250, 300
+
+
+def _adj_sr(player, fmt):
+    prior = _SR_PRIOR.get(fmt, _SR_PRIOR["ODI"])[_role_cat(player)]
+    f = _sim_stats(player, fmt)
+    raw = _num(f.get("bat_sr"))
+    if raw <= 0:
+        return prior
+    n = _num(f.get("balls_faced"))
+    return (n * raw + _K_SR_BALLS * prior) / (n + _K_SR_BALLS)
+
+
+def _adj_econ(player, fmt):
+    prior = _ECON_PRIOR.get(fmt, _ECON_PRIOR["ODI"])
+    f = _sim_stats(player, fmt)
+    raw = _num(f.get("economy"))
+    if raw <= 0:
+        return prior
+    n = _num(f.get("balls_bowled"))
+    return (n * raw + _K_ECON_BALLS * prior) / (n + _K_ECON_BALLS)
+
+
+def overs_notation(balls):
+    """Balls -> cricket overs notation string: 116 balls -> '19.2'."""
+    balls = max(int(round(balls)), 0)
+    whole, rem = divmod(balls, 6)
+    return str(whole) if rem == 0 else f"{whole}.{rem}"
+
+
 # ---------------------------------------------------------------------------
 # Fix 2 — eligibility / tiers / over budget
 # ---------------------------------------------------------------------------
 
 def _bowl_load(player, fmt):
-    f = _fmt(player, fmt)
+    f = _sim_stats(player, fmt)
     m = _num(f.get("matches"))
     return (_num(f.get("wickets")) / m) if m > 0 else 0.0
 
@@ -552,10 +612,25 @@ def _allocate(weights, total, cap):
     return alloc
 
 
-def _over_budget(bowling_team, fmt, pitch, overs):
-    """id(player) -> overs. Overs are set by TIER (stamina/rotation), not skill:
-    front-liners bowl roughly equally; part-timers get ~1/5 of a front-liner's
-    load; pure non-bowlers get none. Skill and pitch enter only via wickets."""
+def _legal_cap_balls(fmt, total_balls, n_eligible):
+    """Max balls one bowler may bowl. Limited overs: the real 1/5-of-innings
+    law (4 overs in T20, 10 in ODI). Tests: 40% soft cap. Relaxed when the
+    side simply doesn't have enough bowlers to cover the innings."""
+    if fmt in ("ODI", "T20I"):
+        legal = total_balls / 5.0
+    else:
+        legal = 0.40 * total_balls
+    need = total_balls / max(n_eligible, 1)
+    cap = max(legal, need)
+    return int(-(-cap // 6) * 6)   # round cap UP to whole overs
+
+
+def _over_budget_balls(bowling_team, fmt, pitch, total_balls):
+    """id(player) -> balls bowled. Whole overs for everyone except AT MOST one
+    bowler, who bowls the innings' final partial over (if any). Overs are set
+    by TIER (stamina/rotation), not skill: front-liners share roughly equally,
+    part-timers get ~1/5 of a front-liner's load, non-bowlers get none."""
+    total_balls = max(int(round(total_balls)), 1)
     tiers = {id(p): bowl_tier(p, fmt) for p in bowling_team}
     eligible = [p for p in bowling_team if tiers[id(p)] is not None]
     if not eligible:                                   # no one bowls (all pure bats)
@@ -564,10 +639,49 @@ def _over_budget(bowling_team, fmt, pitch, overs):
     else:
         weights = {id(p): (1.0 if tiers[id(p)] == "front" else _PART_WEIGHT)
                    for p in eligible}
-    # Cap at 40% of the innings, but relax if too few bowlers to cover the innings
-    # otherwise (e.g. a side that picked no specialist bowlers must bowl them more).
-    cap = max(0.40 * overs, overs / len(eligible))
-    return _allocate(weights, overs, cap)
+
+    # A side short of recognized bowlers must press part-timers into service,
+    # not over-bowl its stars. Expand eligibility (best remaining bowlers
+    # first) until the innings is coverable: at the hard 1/5 cap in limited
+    # overs, or with at least 4 bowlers sharing the load in Tests.
+    rest = sorted((p for p in bowling_team if p not in eligible),
+                  key=lambda p: (_bowl_load(p, fmt), -_adj_bowl(p, fmt)), reverse=True)
+    if fmt in ("ODI", "T20I"):
+        legal = int(total_balls / 5.0)
+        while len(eligible) * legal < total_balls and rest:
+            drafted = rest.pop(0)
+            eligible.append(drafted)
+            weights[id(drafted)] = _PART_WEIGHT
+    else:
+        while len(eligible) < 4 and rest:
+            drafted = rest.pop(0)
+            eligible.append(drafted)
+            weights[id(drafted)] = _PART_WEIGHT
+    cap = _legal_cap_balls(fmt, total_balls, len(eligible))
+
+    # Continuous allocation in balls, then integerize to whole overs with a
+    # single remainder bowler.
+    cont = _allocate(weights, total_balls, cap)
+    balls = {k: int(cont[k] // 6) * 6 for k in cont}
+    frac = sorted(cont, key=lambda k: cont[k] - balls[k], reverse=True)
+
+    remaining = total_balls - sum(balls.values())
+    for k in frac:                                     # hand out leftover whole overs
+        if remaining < 6:
+            break
+        if balls[k] + 6 <= cap:
+            balls[k] += 6
+            remaining -= 6
+    if remaining >= 6:                                 # caps too tight — relax
+        for k in frac:
+            while remaining >= 6:
+                balls[k] += 6
+                remaining -= 6
+            break
+    if remaining > 0:                                  # the one partial over
+        target = next((k for k in frac if balls[k] + remaining <= cap), frac[0])
+        balls[target] += remaining
+    return {k: v for k, v in balls.items() if v > 0}
 
 
 # ---------------------------------------------------------------------------
@@ -614,10 +728,10 @@ def _assign_wickets(bowling_team, fmt, pitch, num_wickets, budget):
     elig = [p for p in bowling_team if budget.get(id(p), 0) > 0]
     if not elig:
         elig = list(bowling_team)
-        budget = {id(p): 1.0 for p in elig}
+        budget = {id(p): 6 for p in elig}
     weights = [max(budget[id(p)] * (1.0 / max(_adj_bowl(p, fmt), 12.0)) * _pitch_mult(p, pitch), 1e-6)
                for p in elig]
-    caps = {id(p): max(1, round(budget[id(p)] / 3.0)) for p in elig}
+    caps = {id(p): max(1, round(budget[id(p)] / 18.0)) for p in elig}   # ~1 wicket per 3 overs
     tally = {id(p): 0 for p in elig}
     for _ in range(num_wickets):
         avail = [(p, w) for p, w in zip(elig, weights) if tally[id(p)] < caps[id(p)]]
@@ -630,32 +744,61 @@ def _assign_wickets(bowling_team, fmt, pitch, num_wickets, budget):
     return elig, tally, budget
 
 
-def _bowling_card(elig, fmt, pitch, total, tally, budget):
-    pool_bowl = _LEAGUE_BOWL.get(fmt, _LEAGUE_BOWL["Test"])
-    ew = {}
-    for p in elig:
-        econ = (_adj_bowl(p, fmt) / pool_bowl) ** 0.3
-        ew[id(p)] = budget[id(p)] * econ
-    s = sum(ew.values()) or 1.0
-    runs_pool = int(total * 0.95)
+def _bowling_card(elig, fmt, pitch, total, tally, budget_balls):
+    """Bowling figures from each bowler's REAL (regressed) economy, modulated
+    by how batting-friendly the pitch is, reconciled to the innings total.
+    Per-bowler 'overs' is display-ready cricket notation; 'balls' is exact."""
+    pitch_econ = 0.85 + 0.15 * pitch.get("bat", 1.0)
+    exp = {id(p): (budget_balls[id(p)] / 6.0) * _adj_econ(p, fmt) * pitch_econ
+                  * random.uniform(0.85, 1.15)
+           for p in elig}
+    s = sum(exp.values()) or 1.0
+    runs_pool = int(total * 0.96)   # the rest is extras
     card = []
     for p in elig:
         card.append({
             "name": p["name"],
-            "overs": round(budget[id(p)], 1),
-            "runs": max(int(runs_pool * ew[id(p)] / s), 0),
+            "balls": budget_balls[id(p)],
+            "overs": overs_notation(budget_balls[id(p)]),
+            "runs": max(int(round(runs_pool * exp[id(p)] / s)), 0),
             "wickets": tally.get(id(p), 0),
         })
-    card.sort(key=lambda c: c["wickets"], reverse=True)
+    card.sort(key=lambda c: (c["wickets"], c["balls"]), reverse=True)
     return card
 
 
 # ---------------------------------------------------------------------------
-# Innings simulation (coupled)
+# Innings simulation
+#   Tests        — average-driven (unchanged model): runs from bat_avg.
+#   Limited overs — SR-grounded ball-budget model: a batsman's average and
+#   strike rate imply balls-per-dismissal; balls faced are drawn around that
+#   and runs = balls x SR x noise. Chases can genuinely run out of balls.
 # ---------------------------------------------------------------------------
+
+def _finish_innings(order, batting, balls_used, chase_done, all_out, overs_ran_out):
+    """Shared end-of-innings bookkeeping: two not-out batsmen when the innings
+    ends on overs or a completed chase, a stranded partner on the card when
+    all out, and the did-not-bat list."""
+    if all_out and len(batting) < len(order):
+        batting.append(_bat_line(order[len(batting)], 0, 0, False))   # stranded partner
+    elif (chase_done or overs_ran_out) and len(batting) >= 2:
+        batting[-2]["out"] = False                                    # two at the crease
+    wickets = sum(1 for b in batting if b["out"])
+    batted = {b["name"] for b in batting}
+    did_not_bat = [p["name"] for p in order if p["name"] not in batted]
+    return wickets, did_not_bat
+
+
+def _bowl_out(inn_dict, bowling_team, fmt, pitch, balls_used, wickets, total):
+    budget = _over_budget_balls(bowling_team, fmt, pitch, max(balls_used, 6))
+    elig, tally, budget = _assign_wickets(bowling_team, fmt, pitch, wickets, budget)
+    inn_dict["bowling"] = _bowling_card(elig, fmt, pitch, total, tally, budget)
+    return inn_dict
+
 
 def simulate_innings(batting_team, bowling_team, game_format, pitch,
                      innings_index, target=None, overs_available=None):
+    """Test-match innings (average-driven)."""
     cfg = _FORMAT[game_format]
     max_overs = cfg["max_overs_per_innings"]
     if overs_available is not None:
@@ -666,6 +809,7 @@ def simulate_innings(batting_team, bowling_team, game_format, pitch,
     mult = _coupling_multiplier(bowling_team, game_format, pitch)   # opposition coupling
 
     batting, total, wickets, overs_used, chase_done = [], 0, 0, 0.0, False
+    overs_ran_out = False
 
     for i, p in enumerate(order):
         if wickets >= 10:
@@ -678,8 +822,6 @@ def simulate_innings(batting_team, bowling_team, game_format, pitch,
             runs = 0
         else:
             runs = int(random.expovariate(1.0 / max(mean, 3.0)))
-        if game_format != "Test":
-            runs = max(int(runs * (1.0 - 0.04 * i)), 0)
 
         balls = _balls_faced(runs, game_format)
         overs_used += balls / 6.0
@@ -700,19 +842,87 @@ def simulate_innings(batting_team, bowling_team, game_format, pitch,
         if max_overs is not None and overs_used >= max_overs:
             wickets -= 1
             batting[-1]["out"] = False
+            overs_ran_out = True
             break
 
-    overs_used = round(min(overs_used, max_overs) if max_overs else overs_used, 1)
-    budget = _over_budget(bowling_team, game_format, pitch, max(overs_used, 1.0))
-    elig, tally, budget = _assign_wickets(bowling_team, game_format, pitch, wickets, budget)
-    bowling = _bowling_card(elig, game_format, pitch, total, tally, budget)
+    overs_used = min(overs_used, max_overs) if max_overs else overs_used
+    balls_used = int(round(overs_used * 6))
+    wickets, dnb = _finish_innings(order, batting, balls_used, chase_done,
+                                   wickets >= 10, overs_ran_out)
 
-    return {
+    inn = {
         "batting_team": None, "bowling_team": None,
-        "total": total, "wickets": wickets, "overs": overs_used,
+        "total": total, "wickets": wickets,
+        "overs": round(overs_used, 1), "balls": balls_used,
         "declared": False, "chase_done": chase_done,
-        "batting": batting, "bowling": bowling,
+        "batting": batting, "did_not_bat": dnb,
     }
+    return _bowl_out(inn, bowling_team, game_format, pitch, balls_used, wickets, total)
+
+
+_LO_BALLS = {"T20I": 120, "ODI": 300}
+
+
+def _simulate_innings_lo(batting_team, bowling_team, fmt, pitch, target=None):
+    """Limited-overs innings, grounded in strike rate.
+
+    For each batsman: average and SR (both Bayesian-regressed; T20 uses the
+    combined all-T20 record) imply expected balls-per-dismissal. Balls faced
+    are drawn around that; runs come from those balls at the batsman's SR with
+    bounded noise — so a 90-SR anchor bats like one and a 150-SR hitter like
+    one. The innings shares a real ball budget, so chases can run out of balls."""
+    budget_balls = _LO_BALLS[fmt]
+    mult = _coupling_multiplier(bowling_team, fmt, pitch)
+    order = batting_order(batting_team, fmt)
+    max_stay = int(budget_balls * 0.65)     # nobody faces more than ~65% of the innings
+
+    batting, total, balls_used, wickets, chase_done = [], 0, 0, 0, False
+    overs_ran_out = False
+
+    for p in order:
+        balls_left = budget_balls - balls_used
+        if balls_left <= 0 or wickets >= 10:
+            break
+        avg = max(_adj_bat(p, fmt), 2.0) * pitch.get("bat", 1.0) * mult
+        sr = _adj_sr(p, fmt) * (0.9 + 0.1 * pitch.get("bat", 1.0))
+        bpd = max(avg / (sr / 100.0), 2.0)              # expected balls per dismissal
+
+        stay = min(int(random.expovariate(1.0 / bpd)) + 1, max_stay)
+        out = True
+        if stay >= balls_left:
+            stay = balls_left
+            out = False
+            overs_ran_out = True
+
+        tempo = (sr / 100.0) * random.uniform(0.75, 1.25)   # runs per ball this knock
+        runs = int(round(stay * tempo))
+
+        if target is not None and total + runs >= target:   # chase completed mid-stay
+            runs = target - total
+            stay = min(max(int(round(runs / max(tempo, 0.3))), 1), balls_left)
+            out = False
+            overs_ran_out = False
+            chase_done = True
+
+        total += runs
+        balls_used += stay
+        batting.append(_bat_line(p, runs, stay, out))
+        if out:
+            wickets += 1
+        if chase_done:
+            break
+
+    wickets, dnb = _finish_innings(order, batting, balls_used, chase_done,
+                                   wickets >= 10, overs_ran_out)
+
+    inn = {
+        "batting_team": None, "bowling_team": None,
+        "total": total, "wickets": wickets,
+        "overs": round(balls_used / 6.0, 2), "balls": balls_used,
+        "declared": False, "chase_done": chase_done,
+        "batting": batting, "did_not_bat": dnb,
+    }
+    return _bowl_out(inn, bowling_team, fmt, pitch, balls_used, wickets, total)
 
 
 # ---------------------------------------------------------------------------
@@ -727,10 +937,10 @@ def simulate_limited_overs(team1, team2, team1_name, team2_name, venue, game_for
     else:
         first, second = (team2, team2_name), (team1, team1_name)
 
-    inn1 = simulate_innings(first[0], second[0], game_format, pitch, 0)
+    inn1 = _simulate_innings_lo(first[0], second[0], game_format, pitch)
     inn1["batting_team"], inn1["bowling_team"] = first[1], second[1]
     target = inn1["total"] + 1
-    inn2 = simulate_innings(second[0], first[0], game_format, pitch, 1, target=target)
+    inn2 = _simulate_innings_lo(second[0], first[0], game_format, pitch, target=target)
     inn2["batting_team"], inn2["bowling_team"] = second[1], first[1]
 
     if inn2["chase_done"]:

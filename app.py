@@ -362,6 +362,30 @@ def reroll_constraint():
     return jsonify({"constraint": constraint})
 
 
+if os.environ.get("DEV_PREFILL") == "1":
+    # Local development only (never set in production): prefill a finished
+    # 2-team draft so the simulate flow can be tested without 22 picks.
+    @app.route("/api/dev/prefill", methods=["POST"])
+    def dev_prefill():
+        from scraper import load_players
+        data = request.json or {}
+        game_format = data.get("format", "T20I")
+        venue_country = data.get("venue_country", "India")
+        players_db = load_players()
+        pool = [p for p in players_db
+                if game_format in p.get("formats", {}) and
+                p["formats"][game_format].get("matches", 0) >= 20]
+        pool.sort(key=lambda p: p["formats"][game_format].get("matches", 0), reverse=True)
+        game = Game(2, ["DevA", "DevB"], game_format,
+                    "Only select players who have played international cricket",
+                    venue_country=venue_country)
+        game.teams["DevA"] = pool[0:22:2]
+        game.teams["DevB"] = pool[1:22:2]
+        game.all_picked = game.teams["DevA"] + game.teams["DevB"]
+        game_id = _register_game(game)
+        return jsonify({"game_id": game_id})
+
+
 @app.route("/api/venues", methods=["GET"])
 def get_venues():
     from match_simulator import VENUES
