@@ -74,25 +74,30 @@ def _format_stats_card(player, game_format):
     if bowl_style and bowl_style != "N/A":
         role_line += f" · {bowl_style}"
 
-    items = []
-    if role in ("Batsman", "Wicket-keeper", "All-rounder"):
-        items.append(("Mat", fmt.get("matches", "?"), False))
-        items.append(("Runs", fmt.get("runs", "?"), False))
-        items.append(("Avg", fmt.get("bat_avg", "?"), False))
-        items.append(("HS", fmt.get("highest_score", "?"), False))
-        items.append(("100s", fmt.get("hundreds", "?"), True))
-        items.append(("50s", fmt.get("fifties", "?"), False))
+    def v(key):
+        val = fmt.get(key)
+        return val if val not in (None, "", 0, 0.0) else "–"
 
-    if role in ("Bowler", "All-rounder"):
-        items.append(("Wkts", fmt.get("wickets", "?"), False))
-        items.append(("BowlAvg", fmt.get("bowl_avg", "?"), False))
-        items.append(("Best", fmt.get("best_bowling", "?"), False))
-        items.append(("5W", fmt.get("five_wickets", "?"), False))
-
-    if role == "Bowler" and not any(l == "Runs" for l, _, _ in items):
-        if fmt.get("runs", 0):
-            items.append(("Runs", fmt.get("runs", "?"), False))
-            items.append(("Avg", fmt.get("bat_avg", "?"), False))
+    # Uniform stat layout per format: limited overs surfaces SR and economy,
+    # Tests keep the classic five.
+    if game_format in ("ODI", "T20I"):
+        items = [
+            ("Mat", fmt.get("matches", "–"), False),
+            ("Runs", fmt.get("runs", 0), False),
+            ("Avg", v("bat_avg"), False),
+            ("SR", v("bat_sr"), True),
+            ("Wkts", fmt.get("wickets", 0), False),
+            ("BowlAvg", v("bowl_avg"), False),
+            ("Econ", v("economy"), True),
+        ]
+    else:
+        items = [
+            ("Mat", fmt.get("matches", "–"), False),
+            ("Runs", fmt.get("runs", 0), False),
+            ("Avg", v("bat_avg"), False),
+            ("Wkts", fmt.get("wickets", 0), False),
+            ("BowlAvg", v("bowl_avg"), False),
+        ]
 
     stat_spans = ""
     for label, val, hl in items:

@@ -80,19 +80,30 @@ def run(fmt, n_matches):
     assert loss_no_balls > 0, "chases never ran out of balls — ball budget not binding"
     assert loss_all_out > 0, "chases never got bowled out"
 
-    # SR fidelity for enriched batsmen with enough sim volume
-    print("SR fidelity (sim vs regressed career SR):")
+    # SR fidelity for enriched batsmen with enough sim volume. The model
+    # INTENTIONALLY shifts tempo by pitch and opposition attack, so compare
+    # against the model's expected SR for this matchup, not raw career SR.
+    print("SR fidelity (sim vs matchup-expected SR):")
+    team_a, team_b = build_teams(fmt)
+    pitch = E.get_pitch(VENUE)
+    pitch_f = 0.9 + 0.1 * pitch.get("bat", 1.0)
+    tempo = {  # each side bats against the OTHER side's attack
+        "a": E._attack_tempo_multiplier(team_b, fmt, pitch),
+        "b": E._attack_tempo_multiplier(team_a, fmt, pitch),
+    }
+    side = {p["name"]: "a" for p in team_a}
+    side.update({p["name"]: "b" for p in team_b})
     worst = 0.0
-    for p in build_teams(fmt)[0] + build_teams(fmt)[1]:
+    for p in team_a + team_b:
         runs, balls = sr_tally.get(p["name"], (0, 0))
         if balls < 400 or not E._sim_stats(p, fmt).get("bat_sr"):
             continue
         sim_sr = runs * 100.0 / balls
-        career_sr = E._adj_sr(p, fmt)
-        drift = abs(sim_sr - career_sr) / career_sr
+        expected = E._adj_sr(p, fmt) * pitch_f * tempo[side[p["name"]]]
+        drift = abs(sim_sr - expected) / expected
         worst = max(worst, drift)
         flag = "  <-- DRIFT" if drift > 0.12 else ""
-        print(f"  {p['name']:24s} career {career_sr:6.1f} | sim {sim_sr:6.1f} | drift {drift*100:4.1f}%{flag}")
+        print(f"  {p['name']:24s} expected {expected:6.1f} | sim {sim_sr:6.1f} | drift {drift*100:4.1f}%{flag}")
     assert worst <= 0.15, f"worst SR drift {worst*100:.1f}% exceeds 15%"
     print(f"worst drift: {worst*100:.1f}%  (limit 15%)")
 

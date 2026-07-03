@@ -888,6 +888,10 @@ def scrape_and_cache(name, game_format):
 
     player_id, full_name, search_country = search_player_espn(name)
     if not player_id:
+        # ESPN occasionally hiccups on the first try — one retry before giving
+        # up, so a transient failure doesn't read as "player doesn't exist".
+        player_id, full_name, search_country = search_player_espn(name)
+    if not player_id:
         return None
 
     # Also check by ESPN ID to prevent duplicates
@@ -898,6 +902,8 @@ def scrape_and_cache(name, game_format):
         return existing
 
     profile = fetch_player_profile_espn(player_id, search_full_name=full_name or name, search_country=search_country)
+    if not profile:
+        profile = fetch_player_profile_espn(player_id, search_full_name=full_name or name, search_country=search_country)
     if not profile:
         return None
 

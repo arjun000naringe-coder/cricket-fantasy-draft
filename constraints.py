@@ -107,7 +107,7 @@ CONSTRAINTS = {
         "Only select pace bowlers from Asia OR spin bowlers from outside Asia",
         "Only select players who have scored a fifty or taken 3+ wickets in a T20 World Cup match",
         "Only select players who debuted in T20Is between 2007 and 2018",
-        "Only select players who can bat AND bowl — minimum 200 T20I runs AND 5 T20I wickets",
+        "Only select players who can bat AND bowl — minimum 500 T20I runs AND 20 T20I wickets",
         "Only select players who have never hit a T20I century but have played 25+ T20I matches",
         "Only select players who have scored a T20I fifty OR taken a T20I 4-wicket haul",
         "Only select players who have taken at least one 3-wicket haul in T20Is AND scored at least one T20I thirty",

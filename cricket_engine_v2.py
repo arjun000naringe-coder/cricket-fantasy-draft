@@ -705,6 +705,41 @@ def _coupling_multiplier(bowling_team, fmt, pitch):
     return (league / a) ** _BETA
 
 
+def _attack_tempo_multiplier(bowling_team, fmt, pitch):
+    """Limited overs: how much the attack throttles scoring tempo.
+
+    Two signals, both damped and clamped so they shift tempo, never dictate it:
+      - ECONOMY: a miserly attack (low regressed economies) drags strike rates
+        down; a leaky one lets batsmen score above their career rate.
+      - WICKET QUALITY: elite bowlers (low regressed averages, pitch-adjusted)
+        are also simply harder to score off — this keeps strong attacks
+        meaningful even for players whose economy data isn't harvested yet."""
+    if fmt == "Test":
+        return 1.0
+    loads = []
+    for p in bowling_team:
+        tier = bowl_tier(p, fmt)
+        if tier is None:
+            continue
+        loads.append((1.0 if tier == "front" else _PART_WEIGHT, _adj_econ(p, fmt)))
+    if not loads:
+        return 1.0
+    wsum = sum(w for w, _ in loads)
+    attack_econ = sum(w * e for w, e in loads) / wsum
+    econ_mult = (attack_econ / _ECON_PRIOR[fmt]) ** 0.5
+
+    strength_mult = 1.0
+    a = _attack_strength(bowling_team, fmt, pitch)
+    if a:
+        # Anchor to a TYPICAL drafted attack (a bit better than the league-
+        # average bowler) so ordinary attacks sit at ~1.0 and only genuinely
+        # strong/weak ones move the needle.
+        typical = (1.1 / _LEAGUE_BOWL.get(fmt, _LEAGUE_BOWL["Test"])) * ((pitch["pace"] + pitch["spin"]) / 2.0)
+        strength_mult = (typical / a) ** 0.3
+
+    return min(max(econ_mult * strength_mult, 0.80), 1.20)
+
+
 _BASE = {"Test": 1.0, "ODI": 0.80, "T20I": 0.72}
 
 
@@ -729,9 +764,17 @@ def _assign_wickets(bowling_team, fmt, pitch, num_wickets, budget):
     if not elig:
         elig = list(bowling_team)
         budget = {id(p): 6 for p in elig}
-    weights = [max(budget[id(p)] * (1.0 / max(_adj_bowl(p, fmt), 12.0)) * _pitch_mult(p, pitch), 1e-6)
+    # Real matches cluster wickets on whoever bowls well THAT DAY: weight by
+    # overs x quality (amplified) x a per-innings form draw, capped only by
+    # what's physically plausible for the spell length. No artificial
+    # spreading — a 3-for next to two wicketless bowlers is a normal card.
+    quality = {id(p): (1.0 / max(_adj_bowl(p, fmt), 12.0)) * _pitch_mult(p, pitch)
+               for p in elig}
+    form = {id(p): random.lognormvariate(0.0, 0.55) for p in elig}
+    weights = [max((budget[id(p)] / 6.0) * (quality[id(p)] * 30.0) ** 1.6 * form[id(p)], 1e-6)
                for p in elig]
-    caps = {id(p): max(1, round(budget[id(p)] / 18.0)) for p in elig}   # ~1 wicket per 3 overs
+    max_haul = 7 if fmt == "Test" else 6
+    caps = {id(p): min(max_haul, max(1, budget[id(p)] // 4)) for p in elig}
     tally = {id(p): 0 for p in elig}
     for _ in range(num_wickets):
         avail = [(p, w) for p, w in zip(elig, weights) if tally[id(p)] < caps[id(p)]]
@@ -872,7 +915,8 @@ def _simulate_innings_lo(batting_team, bowling_team, fmt, pitch, target=None):
     bounded noise — so a 90-SR anchor bats like one and a 150-SR hitter like
     one. The innings shares a real ball budget, so chases can run out of balls."""
     budget_balls = _LO_BALLS[fmt]
-    mult = _coupling_multiplier(bowling_team, fmt, pitch)
+    mult = _coupling_multiplier(bowling_team, fmt, pitch)          # attack avg -> survival
+    tempo_mult = _attack_tempo_multiplier(bowling_team, fmt, pitch)  # attack econ+quality -> tempo
     order = batting_order(batting_team, fmt)
     max_stay = int(budget_balls * 0.65)     # nobody faces more than ~65% of the innings
 
@@ -884,7 +928,7 @@ def _simulate_innings_lo(batting_team, bowling_team, fmt, pitch, target=None):
         if balls_left <= 0 or wickets >= 10:
             break
         avg = max(_adj_bat(p, fmt), 2.0) * pitch.get("bat", 1.0) * mult
-        sr = _adj_sr(p, fmt) * (0.9 + 0.1 * pitch.get("bat", 1.0))
+        sr = _adj_sr(p, fmt) * (0.9 + 0.1 * pitch.get("bat", 1.0)) * tempo_mult
         bpd = max(avg / (sr / 100.0), 2.0)              # expected balls per dismissal
 
         stay = min(int(random.expovariate(1.0 / bpd)) + 1, max_stay)

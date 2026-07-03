@@ -32,7 +32,7 @@ header {
 }
 
 header h1 {
-    font-size: 15px;
+    font-size: 17px;
     font-weight: 600;
     letter-spacing: 1.5px;
     text-transform: uppercase;
@@ -40,7 +40,7 @@ header h1 {
 }
 
 .subtitle {
-    font-size: 12px;
+    font-size: 14px;
     color: #7d8590;
     margin-top: 2px;
 }
@@ -75,7 +75,7 @@ header h1 {
     max-width: 100%;
     padding: 2px 0;
     line-height: 1.6;
-    font-size: 14px;
+    font-size: 16px;
     white-space: pre-wrap;
     word-wrap: break-word;
 }
@@ -118,7 +118,7 @@ header h1 {
 
 .turn-banner {
     text-align: center;
-    font-size: 12px;
+    font-size: 14px;
     font-weight: 600;
     padding: 6px 10px;
     border-radius: 6px;
@@ -156,7 +156,7 @@ header h1 {
 .msg-stats {
     color: #d0d7de;
     align-self: flex-start;
-    font-size: 13px;
+    font-size: 15px;
     padding: 0;
     margin-left: 2px;
 }
@@ -180,16 +180,16 @@ header h1 {
 .player-card-header .player-name-main {
     color: #f0f6fc;
     font-weight: 600;
-    font-size: 13px;
+    font-size: 15px;
 }
 
 .player-card-header .player-country {
     color: #7d8590;
-    font-size: 12px;
+    font-size: 14px;
 }
 
 .badge {
-    font-size: 10px;
+    font-size: 12px;
     padding: 2px 8px;
     border-radius: 10px;
     font-weight: 600;
@@ -216,7 +216,7 @@ header h1 {
 
 .player-card-role {
     color: #7d8590;
-    font-size: 11px;
+    font-size: 13px;
     text-transform: uppercase;
     letter-spacing: 0.5px;
     margin-bottom: 4px;
@@ -226,7 +226,7 @@ header h1 {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     gap: 4px 12px;
-    font-size: 12px;
+    font-size: 14px;
 }
 
 .stats-grid .stat-item {
@@ -251,7 +251,7 @@ header h1 {
     color: #8b949e;
     align-self: flex-start;
     font-style: italic;
-    font-size: 12px;
+    font-size: 14px;
     padding: 4px 0 4px 8px;
     border-left: 2px solid #30363d;
     margin-left: 2px;
@@ -265,7 +265,7 @@ header h1 {
 
 .msg-sim-segment {
     align-self: flex-start;
-    font-size: 13px;
+    font-size: 15px;
     margin: 8px 0;
     color: #d0d7de;
 }
@@ -274,7 +274,7 @@ header h1 {
     display: inline-block;
     background: #1f6feb;
     color: #f0f6fc;
-    font-size: 11px;
+    font-size: 13px;
     padding: 2px 8px;
     border-radius: 10px;
     font-weight: 600;
@@ -306,17 +306,17 @@ header h1 {
 .match-header-title .match-name {
     color: #f0f6fc;
     font-weight: 600;
-    font-size: 15px;
+    font-size: 17px;
 }
 
 .match-header-title .match-format {
     color: #7d8590;
-    font-size: 12px;
+    font-size: 14px;
 }
 
 .match-header .match-venue {
     color: #7d8590;
-    font-size: 12px;
+    font-size: 14px;
     margin-top: 2px;
 }
 
@@ -327,7 +327,7 @@ header h1 {
     display: flex;
     align-items: center;
     gap: 6px;
-    font-size: 12px;
+    font-size: 14px;
     color: #d0d7de;
 }
 
@@ -356,7 +356,7 @@ header h1 {
 
 .sim-stats-card .card-header .card-label {
     color: #7d8590;
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.5px;
@@ -365,7 +365,7 @@ header h1 {
 .sim-stats-card .card-header .card-score {
     color: #f0f6fc;
     font-weight: 600;
-    font-size: 12px;
+    font-size: 14px;
 }
 
 .fantasy-card .fantasy-totals {
@@ -373,7 +373,7 @@ header h1 {
     border-top: 1px solid #30363d;
     background: #1c2128;
     color: #7d8590;
-    font-size: 12px;
+    font-size: 14px;
 }
 
 .fantasy-card .fantasy-totals .highlight {
@@ -389,7 +389,7 @@ header h1 {
     border-radius: 6px;
     color: #7ee787;
     font-weight: 600;
-    font-size: 14px;
+    font-size: 16px;
     text-align: center;
 }
 
@@ -401,25 +401,25 @@ header h1 {
     border-radius: 4px;
     color: #e3b341;
     font-weight: 600;
-    font-size: 13px;
+    font-size: 15px;
 }
 
 .dnb-row {
     padding: 6px 10px;
     border-top: 1px solid #30363d;
     color: #7d8590;
-    font-size: 11px;
+    font-size: 13px;
 }
 
 .sim-stats-card table {
     width: 100%;
-    font-size: 12px;
+    font-size: 14px;
     border-collapse: collapse;
 }
 
 .sim-stats-card th {
     color: #7d8590;
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 400;
     text-align: right;
     padding: 5px 6px;
@@ -467,7 +467,7 @@ header h1 {
 
 .match-situation .situation-label {
     color: #d2a8ff;
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.5px;
@@ -476,7 +476,7 @@ header h1 {
 
 .match-situation .situation-text {
     color: #d0d7de;
-    font-size: 12px;
+    font-size: 14px;
 }
 
 .match-situation .situation-text .num {
@@ -488,7 +488,7 @@ header h1 {
 
 .sim-narrative {
     color: #8b949e;
-    font-size: 12px;
+    font-size: 14px;
     font-style: italic;
     padding: 4px 0;
 }
@@ -509,7 +509,7 @@ header h1 {
 
 .stumps-line {
     color: #f0f6fc;
-    font-size: 13px;
+    font-size: 15px;
     font-weight: 600;
     line-height: 1.6;
 }
@@ -521,14 +521,14 @@ header h1 {
 }
 
 .day-perf {
-    font-size: 12px;
+    font-size: 14px;
     color: #d0d7de;
     line-height: 1.5;
 }
 
 .day-perf .perf-label {
     color: #7d8590;
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.5px;
@@ -545,7 +545,7 @@ header h1 {
     padding-top: 6px;
     margin-top: 6px;
     color: #d2a8ff;
-    font-size: 12px;
+    font-size: 14px;
     font-weight: 600;
 }
 
@@ -562,7 +562,7 @@ header h1 {
 
 .match-result .result-label {
     color: #7d8590;
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 600;
     letter-spacing: 1px;
     text-transform: uppercase;
@@ -571,7 +571,7 @@ header h1 {
 
 .match-result .result-text {
     color: #f0f6fc;
-    font-size: 15px;
+    font-size: 17px;
     font-weight: 700;
 }
 
@@ -583,14 +583,14 @@ header h1 {
 
 .match-result .potm-label {
     color: #7d8590;
-    font-size: 10px;
+    font-size: 12px;
     text-transform: uppercase;
     letter-spacing: 0.5px;
 }
 
 .match-result .potm-name {
     color: #ffa657;
-    font-size: 13px;
+    font-size: 15px;
     font-weight: 600;
     margin-top: 2px;
 }
@@ -599,7 +599,7 @@ header h1 {
 
 .msg-sim-summary {
     align-self: flex-start;
-    font-size: 14px;
+    font-size: 16px;
     padding: 12px 14px;
     margin: 8px 0;
     border: 1px solid #3fb950;
@@ -618,7 +618,7 @@ header h1 {
     border-radius: 6px;
     padding: 10px;
     margin: 4px 0;
-    font-size: 13px;
+    font-size: 15px;
     color: #d0d7de;
 }
 
@@ -626,7 +626,7 @@ header h1 {
 
 .msg-team {
     align-self: flex-start;
-    font-size: 13px;
+    font-size: 15px;
     max-width: 100%;
     color: #d0d7de;
 }
@@ -634,7 +634,7 @@ header h1 {
 .msg-team .team-header {
     color: #f0f6fc;
     padding: 8px 10px;
-    font-size: 14px;
+    font-size: 16px;
     font-weight: 600;
     background: #161b22;
     border: 1px solid #30363d;
@@ -657,7 +657,7 @@ header h1 {
 
 .msg-team .team-row.team-col-header {
     color: #7d8590;
-    font-size: 11px;
+    font-size: 13px;
     text-transform: uppercase;
     letter-spacing: 0.5px;
     border-bottom: 1px solid #21262d;
@@ -668,7 +668,7 @@ header h1 {
 .msg-team .team-row.role-header {
     color: #7d8590;
     font-weight: 600;
-    font-size: 11px;
+    font-size: 13px;
     text-transform: uppercase;
     letter-spacing: 1px;
     padding-top: 8px;
@@ -692,7 +692,7 @@ header h1 {
     width: 55px;
     text-align: right;
     color: #7d8590;
-    font-size: 12px;
+    font-size: 14px;
 }
 
 /* --- Confirm / buttons --- */
@@ -709,7 +709,7 @@ header h1 {
     background: transparent;
     color: #d0d7de;
     font-family: -apple-system, 'Segoe UI', sans-serif;
-    font-size: 12px;
+    font-size: 14px;
     border-radius: 6px;
     cursor: pointer;
 }
@@ -746,7 +746,7 @@ header h1 {
     background: #1c2128;
     border-radius: 6px;
     font-family: -apple-system, 'Segoe UI', sans-serif;
-    font-size: 12px;
+    font-size: 14px;
     cursor: pointer;
     color: #d0d7de;
 }
@@ -773,7 +773,7 @@ header h1 {
 }
 
 .pick-counter {
-    font-size: 12px;
+    font-size: 14px;
     color: #7d8590;
 }
 
@@ -793,7 +793,7 @@ header h1 {
     background: #1c2128;
     border-radius: 6px;
     font-family: -apple-system, 'Segoe UI', sans-serif;
-    font-size: 13px;
+    font-size: 15px;
     cursor: pointer;
     color: #d0d7de;
 }
@@ -820,7 +820,7 @@ header h1 {
     border-right: none;
     border-radius: 6px 0 0 6px;
     font-family: -apple-system, 'Segoe UI', sans-serif;
-    font-size: 14px;
+    font-size: 16px;
     background: #0d1117;
     color: #f0f6fc;
     outline: none;
@@ -842,7 +842,7 @@ header h1 {
     border: 1px solid #2ea043;
     border-radius: 0 6px 6px 0;
     font-family: -apple-system, 'Segoe UI', sans-serif;
-    font-size: 13px;
+    font-size: 15px;
     font-weight: 600;
     cursor: pointer;
     text-transform: uppercase;
@@ -866,7 +866,7 @@ header h1 {
     align-self: flex-start;
     padding: 2px 0;
     color: #7d8590;
-    font-size: 13px;
+    font-size: 15px;
 }
 
 .typing-indicator::before {
@@ -909,7 +909,7 @@ header h1 {
     }
 
     #send-btn {
-        font-size: 12px;
+        font-size: 14px;
         padding: 10px 10px;
         letter-spacing: 0;
         white-space: nowrap;
@@ -917,21 +917,21 @@ header h1 {
     }
 
     .msg {
-        font-size: 13px;
+        font-size: 15px;
     }
 
     .msg .confirm-buttons button {
-        font-size: 12px;
+        font-size: 14px;
         padding: 8px 12px;
     }
 
     .msg .candidate-btn {
-        font-size: 12px;
+        font-size: 14px;
         padding: 8px 10px;
     }
 
     .setup-options button {
-        font-size: 12px;
+        font-size: 14px;
         padding: 8px 12px;
     }
 
@@ -941,15 +941,15 @@ header h1 {
     }
 
     .msg-team .player-name {
-        font-size: 12px;
+        font-size: 14px;
     }
 
     .msg-team .player-stat {
         width: 45px;
-        font-size: 11px;
+        font-size: 13px;
     }
 
     .msg-team .team-row.team-col-header {
-        font-size: 10px;
+        font-size: 12px;
     }
 }

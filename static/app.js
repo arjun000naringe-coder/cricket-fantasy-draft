@@ -1025,12 +1025,14 @@ async function simulateMatch() {
         }
     }
 
-    // Scroll to start of simulation, not bottom
-    if (firstMatchEl) {
-        scrollToElement(firstMatchEl);
-    }
-
     showPostSimOptions();
+
+    // Land the view at the START of the results (the "What next?" append above
+    // scrolls to the bottom, so this must run after it) — the user reads the
+    // simulation from where they clicked, scrolling down at their own pace.
+    if (firstMatchEl) {
+        setTimeout(() => firstMatchEl.scrollIntoView({ behavior: "auto", block: "start" }), 80);
+    }
 }
 
 function showPostDraftOptions() {
