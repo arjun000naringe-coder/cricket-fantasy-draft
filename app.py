@@ -102,7 +102,8 @@ def _format_stats_card(player, game_format):
     stat_spans = ""
     for label, val, hl in items:
         vcls = "stat-highlight" if hl else "stat-value"
-        stat_spans += f'<span class="stat-item"><span class="stat-label">{label}</span> <span class="{vcls}">{val}</span></span>'
+        stat_spans += (f'<div class="stat-item"><div class="stat-label">{label}</div>'
+                       f'<div class="{vcls}">{val}</div></div>')
 
     name = _sanitize(player.get("name", "Unknown"))
     country = _sanitize(player.get("country", "?"))

@@ -388,9 +388,12 @@ async function startDraft(c) {
     pickCount = 0;
     state = "drafting";
 
-    let startMsg = `<b>Draft started!</b> — ${gameFormat} in ${simVenueCountry || "Worldwide"}\n\n<b>Constraint:</b> "${escapeHtml(constraint)}"\n\nPick your 11 players. Type a cricketer's name.\n`;
-    startMsg += `\nType <b>hint</b> for a clue · <b>my team</b> to see your squad`;
-    botMsg(startMsg);
+    botMsg(`<b>Draft started!</b> — ${gameFormat} in ${simVenueCountry || "Worldwide"}`);
+    const cDiv = document.createElement("div");
+    cDiv.className = "constraint-box";
+    cDiv.innerHTML = `<span class="constraint-label">Constraint</span>${escapeHtml(constraint)}`;
+    messagesEl.appendChild(cDiv);
+    botMsg(`Pick your 11 players. Type a cricketer's name.\n\nType <b>hint</b> for a clue · <b>my team</b> to see your squad`);
     if (numPlayers > 1) {
         showTurnBanner(currentTurnPlayer, 1);
     } else {

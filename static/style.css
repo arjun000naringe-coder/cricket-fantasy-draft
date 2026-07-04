@@ -75,7 +75,7 @@ header h1 {
     max-width: 100%;
     padding: 2px 0;
     line-height: 1.6;
-    font-size: 16px;
+    font-size: 18px;
     white-space: pre-wrap;
     word-wrap: break-word;
 }
@@ -118,7 +118,7 @@ header h1 {
 
 .turn-banner {
     text-align: center;
-    font-size: 14px;
+    font-size: 16px;
     font-weight: 600;
     padding: 6px 10px;
     border-radius: 6px;
@@ -156,7 +156,7 @@ header h1 {
 .msg-stats {
     color: #d0d7de;
     align-self: flex-start;
-    font-size: 15px;
+    font-size: 17px;
     padding: 0;
     margin-left: 2px;
 }
@@ -164,13 +164,15 @@ header h1 {
 .player-card {
     background: #161b22;
     border: 1px solid #30363d;
-    border-radius: 6px;
+    border-radius: 8px;
     overflow: hidden;
-    margin: 4px 0;
+    margin: 6px 0;
+    width: 100%;
+    max-width: 560px;
 }
 
 .player-card-header {
-    padding: 8px 10px;
+    padding: 12px 14px;
     border-bottom: 1px solid #21262d;
     display: flex;
     justify-content: space-between;
@@ -179,13 +181,13 @@ header h1 {
 
 .player-card-header .player-name-main {
     color: #f0f6fc;
-    font-weight: 600;
-    font-size: 15px;
+    font-weight: 700;
+    font-size: 20px;
 }
 
 .player-card-header .player-country {
-    color: #7d8590;
-    font-size: 14px;
+    color: #9aa4af;
+    font-size: 16px;
 }
 
 .badge {
@@ -211,22 +213,22 @@ header h1 {
 }
 
 .player-card-body {
-    padding: 8px 10px;
+    padding: 10px 14px 12px;
 }
 
 .player-card-role {
-    color: #7d8590;
-    font-size: 13px;
+    color: #9aa4af;
+    font-size: 14px;
     text-transform: uppercase;
     letter-spacing: 0.5px;
-    margin-bottom: 4px;
+    margin-bottom: 10px;
 }
 
+/* Label-over-value stat blocks: the numbers are the point — make them big */
 .stats-grid {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 4px 12px;
-    font-size: 14px;
+    grid-template-columns: repeat(auto-fit, minmax(78px, 1fr));
+    gap: 10px 14px;
 }
 
 .stats-grid .stat-item {
@@ -234,15 +236,23 @@ header h1 {
 }
 
 .stats-grid .stat-item .stat-label {
-    color: #7d8590;
+    color: #9aa4af;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 2px;
 }
 
 .stats-grid .stat-item .stat-value {
-    color: #d0d7de;
+    color: #f0f6fc;
+    font-size: 19px;
+    font-weight: 600;
 }
 
 .stats-grid .stat-item .stat-highlight {
     color: #ffa657;
+    font-size: 19px;
+    font-weight: 700;
 }
 
 /* --- Commentary --- */
@@ -265,7 +275,7 @@ header h1 {
 
 .msg-sim-segment {
     align-self: flex-start;
-    font-size: 15px;
+    font-size: 17px;
     margin: 8px 0;
     color: #d0d7de;
 }
@@ -355,8 +365,8 @@ header h1 {
 }
 
 .sim-stats-card .card-header .card-label {
-    color: #7d8590;
-    font-size: 13px;
+    color: #9aa4af;
+    font-size: 14px;
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.5px;
@@ -365,7 +375,7 @@ header h1 {
 .sim-stats-card .card-header .card-score {
     color: #f0f6fc;
     font-weight: 600;
-    font-size: 14px;
+    font-size: 17px;
 }
 
 .fantasy-card .fantasy-totals {
@@ -413,13 +423,13 @@ header h1 {
 
 .sim-stats-card table {
     width: 100%;
-    font-size: 14px;
+    font-size: 16px;
     border-collapse: collapse;
 }
 
 .sim-stats-card th {
-    color: #7d8590;
-    font-size: 13px;
+    color: #9aa4af;
+    font-size: 14px;
     font-weight: 400;
     text-align: right;
     padding: 5px 6px;
@@ -488,7 +498,7 @@ header h1 {
 
 .sim-narrative {
     color: #8b949e;
-    font-size: 14px;
+    font-size: 16px;
     font-style: italic;
     padding: 4px 0;
 }
@@ -571,7 +581,7 @@ header h1 {
 
 .match-result .result-text {
     color: #f0f6fc;
-    font-size: 17px;
+    font-size: 20px;
     font-weight: 700;
 }
 
@@ -773,8 +783,41 @@ header h1 {
 }
 
 .pick-counter {
-    font-size: 14px;
-    color: #7d8590;
+    display: inline-block;
+    font-size: 15px;
+    font-weight: 600;
+    color: #58a6ff;
+    background: #0d1d33;
+    border: 1px solid #1f6feb;
+    border-radius: 10px;
+    padding: 2px 12px;
+    margin: 4px 0;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+/* The constraint is the rule of the whole game — give it a callout */
+.constraint-box {
+    margin: 8px 0;
+    padding: 10px 14px;
+    background: #2a1f00;
+    border: 1px solid #d29922;
+    border-left-width: 4px;
+    border-radius: 6px;
+    color: #ffd786;
+    font-size: 17px;
+    font-weight: 600;
+    line-height: 1.5;
+}
+
+.constraint-box .constraint-label {
+    display: block;
+    color: #d29922;
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 3px;
 }
 
 /* --- Setup options --- */
@@ -793,7 +836,7 @@ header h1 {
     background: #1c2128;
     border-radius: 6px;
     font-family: -apple-system, 'Segoe UI', sans-serif;
-    font-size: 15px;
+    font-size: 17px;
     cursor: pointer;
     color: #d0d7de;
 }
@@ -820,7 +863,7 @@ header h1 {
     border-right: none;
     border-radius: 6px 0 0 6px;
     font-family: -apple-system, 'Segoe UI', sans-serif;
-    font-size: 16px;
+    font-size: 17px;
     background: #0d1117;
     color: #f0f6fc;
     outline: none;
