@@ -24,7 +24,8 @@ from scraper import (
     _fetch_statsguru_batting, _fetch_statsguru_bowling, fetch_all_t20_stats,
 )
 
-DELAY_S = 1.2  # be polite to ESPN
+DELAY_S = 2.5   # be polite to ESPN (a 1.2s pace got us rate-limited ~200 requests in)
+MAX_CONSECUTIVE_FAILURES = 8   # stop early if ESPN starts rejecting — resume later with --missing
 
 
 def _is_enriched(player):
@@ -91,12 +92,18 @@ def main():
 
     print(f"Enriching {len(targets)} players...")
     ok = 0
+    consecutive_failures = 0
     for i, p in enumerate(targets, 1):
         status = enrich_player(p)
         ok += status == "ok"
+        consecutive_failures = 0 if status == "ok" else consecutive_failures + 1
         print(f"  [{i}/{len(targets)}] {p['name']}: {status}", flush=True)
         if i % 10 == 0:
             save_players(players)   # checkpoint
+        if consecutive_failures >= MAX_CONSECUTIVE_FAILURES:
+            print(f"\n{MAX_CONSECUTIVE_FAILURES} consecutive failures — ESPN is likely "
+                  f"rate-limiting. Stopping; resume later with --missing.")
+            break
     save_players(players)
     print(f"Done: {ok}/{len(targets)} fully enriched. Saved to data/players.json")
 

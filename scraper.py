@@ -711,15 +711,31 @@ _T20_NON_TEAM = re.compile(r"^(v |in |home$|away$|neutral)", re.IGNORECASE)
 
 
 def _sum_t20_rows(headers, rows, cols_int, cols_balls=()):
-    totals = {c: 0 for c in list(cols_int) + list(cols_balls)}
-    for cells in rows:
-        if _T20_NON_TEAM.match(cells[0]):
-            break
-        col = _col_getter(headers, cells)
-        for c in cols_int:
-            totals[c] += _to_int(col(c))
-        for c in cols_balls:
-            totals[c] += _overs_to_balls(col(c))
+    def accumulate(row_filter):
+        totals = {c: 0 for c in list(cols_int) + list(cols_balls)}
+        for cells in rows:
+            if not row_filter(cells[0]):
+                continue
+            col = _col_getter(headers, cells)
+            for c in cols_int:
+                totals[c] += _to_int(col(c))
+            for c in cols_balls:
+                totals[c] += _overs_to_balls(col(c))
+        return totals
+
+    # Team rows come first; stop at the opposition/host groupings.
+    seen_non_team = []
+    def is_team_row(g):
+        if seen_non_team or _T20_NON_TEAM.match(g):
+            seen_non_team.append(g)
+            return False
+        return True
+    totals = accumulate(is_team_row)
+    if totals.get("Mat", 1) == 0:
+        # Single-team players get NO team rows on statsguru — their summary
+        # starts straight at "v Opponent". Those rows partition the career
+        # (each match has exactly one opponent), so summing them is the total.
+        totals = accumulate(lambda g: bool(re.match(r"^v ", g)))
     return totals
 
 
