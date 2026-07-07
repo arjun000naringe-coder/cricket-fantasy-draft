@@ -314,30 +314,144 @@ def _innings_break_line(m):
             f"{inn2['batting_team']} needs {inn1['total'] + 1} to win")
 
 
+# ---------------------------------------------------------------------------
+# Phase timeline (Path 1: derived from the engine's sequential stay structure,
+# never re-simulated — every phase reconciles exactly to the final scorecard)
+# ---------------------------------------------------------------------------
+
+_PHASES = {  # (phase end in balls, label)
+    "T20I": [(36, "Powerplay"), (90, "Middle overs"), (120, "Death overs")],
+    "ODI":  [(60, "First powerplay"), (240, "Middle overs"), (300, "Death overs")],
+}
+_TEMPO_CURVE = {  # relative scoring rate by innings segment, used when prorating
+    "T20I": [(36, 1.10), (90, 0.85), (120, 1.30)],
+    "ODI":  [(60, 1.00), (240, 0.90), (300, 1.30)],
+}
+_DISMISSALS = (("b", 0.25), ("lbw b", 0.15), ("c & b", 0.05), ("caught off", 0.55))
+
+
+def _ball_weight(fmt, ball):
+    for end, w in _TEMPO_CURVE.get(fmt, _TEMPO_CURVE["ODI"]):
+        if ball < end:
+            return w
+    return 1.0
+
+
+def _attribute_falls(inn):
+    """Assign each fall of wicket to a bowler, consistent with the bowling
+    card's real wicket tallies, plus a plausible dismissal mode. Fabricated
+    detail constrained by real aggregates — 'b Rashid' lines always sum to
+    Rashid's actual tally."""
+    pool = []
+    for bo in inn["bowling"]:
+        pool.extend([bo["name"]] * bo["wickets"])
+    random.shuffle(pool)
+    modes = [d[0] for d in _DISMISSALS]
+    weights = [d[1] for d in _DISMISSALS]
+    out = []
+    for name in pool:
+        out.append((random.choices(modes, weights=weights, k=1)[0], name))
+    return out
+
+
+def _phase_snapshots(inn, fmt, target=None):
+    """Slice one limited-overs innings into phase snapshots: score/wickets at
+    each phase boundary, falls inside the phase (with attributed bowlers), and
+    the chase equation when there is a target."""
+    balls_total = inn["balls"]
+    stays = [b for b in inn["batting"] if b["balls"] > 0]
+    spans, cursor = [], 0
+    for b in stays:
+        spans.append((cursor, cursor + b["balls"], b))
+        cursor += b["balls"]
+
+    def cum_runs_at(x):
+        total = 0.0
+        for a, e, b in spans:
+            if e <= x:
+                total += b["runs"]
+            elif a < x:
+                w_all = sum(_ball_weight(fmt, i) for i in range(a, e))
+                w_part = sum(_ball_weight(fmt, i) for i in range(a, x))
+                total += b["runs"] * (w_part / w_all if w_all else 0.0)
+        return total
+
+    # falls in chronological order, attributed to bowlers
+    attribution = _attribute_falls(inn)
+    falls = []
+    ai = 0
+    for a, e, b in spans:
+        if b["out"]:
+            how, bowler = attribution[ai] if ai < len(attribution) else ("b", "?")
+            ai += 1
+            falls.append({"ball": e, "name": b["name"], "runs": b["runs"],
+                          "balls": b["balls"], "how": how, "bowler": bowler})
+
+    boundaries = [(end, label) for end, label in _PHASES[fmt] if end < balls_total]
+    last_label = next((label for end, label in _PHASES[fmt] if end >= balls_total),
+                      _PHASES[fmt][-1][1])
+    boundaries.append((balls_total, last_label))
+
+    phases, prev_end = [], 0
+    budget = engine._LO_BALLS[fmt]
+    for end, label in boundaries:
+        is_last = end == balls_total
+        score = inn["total"] if is_last else int(round(cum_runs_at(end)))
+        phase_falls = [f for f in falls if prev_end < f["ball"] <= end]
+        wickets = sum(1 for f in falls if f["ball"] <= end)
+        if is_last:
+            wickets = inn["wickets"]
+        score = max(score, sum(f2["runs"] for f2 in falls if f2["ball"] <= end))
+        entry = {
+            "label": label,
+            "over_end": engine.overs_notation(end),
+            "score": score,
+            "wickets": wickets,
+            "is_last": is_last,
+            "falls": [{
+                "text": f"{f['name']} {f['runs']} ({f['balls']}) — {f['how']} {f['bowler']}",
+                "at": f"{int(round(cum_runs_at(f['ball'])))}/{sum(1 for g in falls if g['ball'] <= f['ball'])}",
+                "over": engine.overs_notation(f["ball"]),
+            } for f in phase_falls],
+        }
+        if target is not None and not is_last:
+            entry["equation"] = (f"Need {max(target - score, 0)} off "
+                                 f"{budget - end} balls, {10 - wickets} wickets in hand")
+        phases.append(entry)
+        prev_end = end
+    return phases
+
+
 def _lo_overs(inn):
     return engine.overs_notation(inn.get("balls", int(round(inn["overs"] * 6))))
 
 
 def _lo_segment_facts(m):
+    """Per-phase narration segments. Also computes (and caches on the innings)
+    the phase snapshots that the reveal beats and serialization reuse."""
     inn1, inn2 = m["innings"][0], m["innings"][1]
-    f1 = "\n".join([
-        f"TOSS: {m['toss']}",
-        f"{inn1['batting_team']} {inn1['total']}/{inn1['wickets']} ({_lo_overs(inn1)} overs)",
-        f"Top scorers: {_render_bat_top(inn1)}",
-        f"Key bowlers: {_render_bowl_top(inn1)}",
-        f"TARGET: {_innings_break_line(m)}",
-    ])
-    f2 = "\n".join([
-        f"{inn2['batting_team']} {inn2['total']}/{inn2['wickets']} ({_lo_overs(inn2)} overs)",
-        f"Top scorers: {_render_bat_top(inn2)}",
-        f"Key bowlers: {_render_bowl_top(inn2)}",
-        "",
-        _match_summary_text(m),
-    ])
-    return [
-        {"label": "First Innings", "facts": f1},
-        {"label": "Second Innings & Result", "facts": f2},
-    ]
+    fmt = m["format"]
+    if "phases" not in inn1:
+        inn1["phases"] = _phase_snapshots(inn1, fmt)
+    if "phases" not in inn2:
+        inn2["phases"] = _phase_snapshots(inn2, fmt, target=inn1["total"] + 1)
+
+    segs = []
+    for ii, inn in enumerate(m["innings"]):
+        for ph in inn["phases"]:
+            lines = [f"{inn['batting_team']} {ph['score']}/{ph['wickets']} "
+                     f"after {ph['over_end']} overs ({ph['label']})"]
+            for f in ph["falls"]:
+                lines.append(f"WICKET: {f['text']} — {f['at']} in over {f['over']}")
+            if ph.get("equation"):
+                lines.append(ph["equation"])
+            if ii == 0 and ph["is_last"]:
+                lines.append(f"TARGET: {_innings_break_line(m)}")
+            if ii == 1 and ph["is_last"]:
+                lines.append(_match_summary_text(m))
+            segs.append({"label": f"{ph['label']} — {inn['batting_team']}",
+                         "facts": "\n".join(lines)})
+    return segs
 
 
 def _test_segment_facts(m):
@@ -413,6 +527,7 @@ def _serialize_innings(innings_list):
                          "overs": b["overs"] if isinstance(b["overs"], str) else engine.overs_notation(b.get("balls", b["overs"] * 6)),
                          "balls": b.get("balls", 0)}
                         for b in inn["bowling"]],
+            "phases": inn.get("phases", []),
         })
     return out
 
@@ -587,7 +702,36 @@ def _assemble_match(m, venue, match_number, segment_facts, narrations, key_prefi
     innings_break = None
     if not is_test and len(m.get("innings", [])) >= 2:
         innings_break = _innings_break_line(m)
+
+    # Reveal beats: the staged-viewing script for the frontend. Tests reveal
+    # day by day (referencing the day segments); limited overs reveal phase
+    # by phase with wickets and the chase equation.
+    reveal = [{"t": "toss", "text": m.get("toss", "")}]
+    if is_test:
+        for si in range(len(segment_facts)):
+            reveal.append({"t": "day", "i": si})
+        reveal.append({"t": "result"})
+    else:
+        si = 0
+        for ii, inn in enumerate(m.get("innings", [])):
+            for ph in inn.get("phases", []):
+                key = (key_prefix, si) if key_prefix is not None else si
+                reveal.append({
+                    "t": "phase", "innings": ii,
+                    "label": ph["label"], "team": inn["batting_team"],
+                    "score": ph["score"], "wickets": ph["wickets"],
+                    "over_end": ph["over_end"], "falls": ph["falls"],
+                    "equation": ph.get("equation"),
+                    "narrative": _clean_for_web(narrations.get(key, "") or ""),
+                })
+                si += 1
+            reveal.append({"t": "card", "innings": ii})
+            if ii == 0:
+                reveal.append({"t": "break"})
+        reveal.append({"t": "result"})
+
     return {
+        "reveal": reveal,
         "innings_break": innings_break,
         "venue": venue,
         "match_number": match_number,

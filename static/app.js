@@ -857,8 +857,207 @@ function renderMatchSituation(innings, matchFormat) {
     return "";
 }
 
+// --- Staged reveal: the match unfolds in beats (toss, phases/days, cards,
+// --- innings break, result), with skip controls for impatient viewers.
+
+const BEAT_DELAYS = { toss: 1800, phase: 3800, card: 2600, break: 2800, day: 4200 };
+
+let skipCurrentMatch = false;
+let skipWholeSeries = false;
+
+function beatPause(type) {
+    if (skipCurrentMatch || skipWholeSeries) return Promise.resolve();
+    return new Promise(r => setTimeout(r, BEAT_DELAYS[type] || 2000));
+}
+
+function appendEl(el) {
+    messagesEl.appendChild(el);
+    scrollToBottom();
+    return el;
+}
+
+function renderMatchHeaderEl(series, match) {
+    const matchTitle = match.match_number ? `Match ${match.match_number}` : "Match";
+    const headerDiv = document.createElement("div");
+    headerDiv.className = "match-header";
+    let pitchHtml = "";
+    if (match.pitch_desc) {
+        const highlighted = match.pitch_desc.replace(/(spinners?|pacers?|seamers?|swing|bounce|turn|fast bowlers?)/gi, '<span class="pitch-highlight">$1</span>');
+        pitchHtml = `<div class="pitch-info"><span class="badge badge-pitch">PITCH</span> <span>${highlighted}</span></div>`;
+    }
+    headerDiv.innerHTML = `<div class="match-header-title"><span class="match-name">${series.team_a}'s XI vs ${series.team_b}'s XI — ${matchTitle}</span><span class="match-format">${match.format || gameFormat}</span></div><div class="match-venue">${match.venue || ""}</div>${pitchHtml}`;
+    return headerDiv;
+}
+
+function renderPhaseBeatEl(beat) {
+    const div = document.createElement("div");
+    div.className = "phase-beat";
+    let html = `<div class="phase-label">${beat.label} — ${beat.team}</div>`;
+    html += `<div class="phase-score">${beat.score}/${beat.wickets} <span class="phase-overs">after ${beat.over_end} ov</span></div>`;
+    if (beat.equation) {
+        html += `<div class="phase-equation">${beat.equation}</div>`;
+    }
+    for (const f of (beat.falls || [])) {
+        html += `<div class="wicket-line"><span class="wicket-tag">W</span> ${f.text} <span class="wicket-at">${f.at} · ov ${f.over}</span></div>`;
+    }
+    if (beat.narrative) {
+        html += `<div class="sim-narrative">${beat.narrative}</div>`;
+    }
+    div.innerHTML = html;
+    return div;
+}
+
+function renderLOInningsCardEls(match, ii) {
+    const inn = (match.innings || [])[ii];
+    if (!inn) return [];
+    const segDiv = document.createElement("div");
+    segDiv.className = "msg-sim-segment";
+    segDiv.innerHTML = `<div class="sim-segment-label">${ii === 0 ? "First innings" : "Second innings"} — full card</div>`;
+    const tableDiv = document.createElement("div");
+    tableDiv.innerHTML = renderBattingTable(inn, "Batting") + renderBowlingTable(inn, "Bowling");
+    return [segDiv, tableDiv];
+}
+
+function renderBreakEl(match) {
+    const bDiv = document.createElement("div");
+    bDiv.className = "innings-break";
+    bDiv.textContent = match.innings_break;
+    return bDiv;
+}
+
+function renderDaySegmentEls(match, si) {
+    const els = [];
+    const seg = (match.segments || [])[si];
+    if (!seg) return els;
+    const innings = match.innings || [];
+
+    const segDiv = document.createElement("div");
+    segDiv.className = "msg-sim-segment";
+    let segHtml = `<div class="sim-segment-label">${seg.label}</div>`;
+    if (seg.narrative) {
+        segHtml += `<div class="sim-narrative">${seg.narrative}</div>`;
+    }
+    segDiv.innerHTML = segHtml;
+    els.push(segDiv);
+
+    if (seg.snapshot) {
+        const snap = seg.snapshot;
+        const stumpsDiv = document.createElement("div");
+        stumpsDiv.className = "day-snapshot";
+        let stumpsHtml = '<div class="stumps-scores">';
+        snap.stumps.forEach(s => { stumpsHtml += `<div class="stumps-line">${s}</div>`; });
+        stumpsHtml += '</div>';
+        if (snap.situation) {
+            stumpsHtml += `<div class="day-situation">${snap.situation}</div>`;
+        }
+        stumpsDiv.innerHTML = stumpsHtml;
+        els.push(stumpsDiv);
+
+        for (const ii of (snap.show_innings || [])) {
+            if (ii < innings.length) {
+                const tableDiv = document.createElement("div");
+                tableDiv.innerHTML = renderBattingTable(innings[ii], `Innings ${ii + 1}`) + renderBowlingTable(innings[ii], `Bowling`);
+                els.push(tableDiv);
+            }
+        }
+        for (const part of (snap.partials || [])) {
+            const pDiv = document.createElement("div");
+            pDiv.innerHTML = renderBattingTable(part, "At stumps") + renderBowlingTable(part, "Bowling so far");
+            els.push(pDiv);
+        }
+    }
+    return els;
+}
+
+function renderResultEls(match) {
+    const els = [];
+    const resultDiv = document.createElement("div");
+    resultDiv.innerHTML = renderMatchResult(match);
+    els.push(resultDiv);
+    const fantasyDiv = renderFantasyTable(match.fantasy, "Fantasy points — top performers");
+    if (fantasyDiv) els.push(fantasyDiv);
+    if (match.series_status) {
+        const sDiv = document.createElement("div");
+        sDiv.className = "series-status";
+        sDiv.textContent = match.series_status;
+        els.push(sDiv);
+    }
+    return els;
+}
+
+function showSkipButton() {
+    const btn = document.createElement("button");
+    btn.className = "skip-reveal-btn";
+    btn.textContent = "⏩ Skip to scorecard";
+    btn.onclick = () => { skipCurrentMatch = true; btn.remove(); };
+    document.querySelector(".app").appendChild(btn);
+    return btn;
+}
+
+async function revealMatch(series, match) {
+    appendEl(renderMatchHeaderEl(series, match));
+    const instant = skipWholeSeries;
+    const skipBtn = instant ? null : showSkipButton();
+
+    for (const beat of (match.reveal || [])) {
+        if (beat.t === "toss") {
+            if (beat.text) appendEl(addMsgEl(beat.text));
+        } else if (beat.t === "phase") {
+            appendEl(renderPhaseBeatEl(beat));
+        } else if (beat.t === "card") {
+            renderLOInningsCardEls(match, beat.innings).forEach(appendEl);
+        } else if (beat.t === "break") {
+            if (match.innings_break) appendEl(renderBreakEl(match));
+        } else if (beat.t === "day") {
+            renderDaySegmentEls(match, beat.i).forEach(appendEl);
+        } else if (beat.t === "result") {
+            break;
+        }
+        await beatPause(beat.t);
+    }
+
+    renderResultEls(match).forEach(appendEl);
+    if (skipBtn) skipBtn.remove();
+    skipCurrentMatch = false;
+}
+
+function addMsgEl(text) {
+    const div = document.createElement("div");
+    div.className = "msg msg-bot";
+    div.textContent = text;
+    return div;
+}
+
+function waitForNextMatch(nextNum, total) {
+    return new Promise(resolve => {
+        const div = document.createElement("div");
+        div.className = "msg msg-bot";
+        div.textContent = "Ready for the next one?";
+        const opts = document.createElement("div");
+        opts.className = "setup-options";
+
+        const playBtn = document.createElement("button");
+        playBtn.textContent = `▶ Play match ${nextNum} of ${total}`;
+        playBtn.onclick = () => { disableAllButtons(); userMsg(playBtn.textContent); resolve(); };
+        opts.appendChild(playBtn);
+
+        const skipBtn = document.createElement("button");
+        skipBtn.textContent = "Skip to end of series";
+        skipBtn.onclick = () => {
+            disableAllButtons();
+            userMsg("Skip to end of series");
+            skipWholeSeries = true;
+            resolve();
+        };
+        opts.appendChild(skipBtn);
+
+        div.appendChild(opts);
+        appendEl(div);
+    });
+}
+
 async function simulateMatch() {
-    const loadMsg = botMsg(`Simulating ${simNumMatches > 1 ? simNumMatches + "-match series" : "match"} in ${simVenueCountry}...\n\n<span class="pick-counter">This may take a minute${simNumMatches > 1 ? " or two" : ""}${gameFormat === "Test" ? " — Test matches are simulated day by day" : ""}.</span>`);
+    botMsg(`Simulating ${simNumMatches > 1 ? simNumMatches + "-match series" : "match"} in ${simVenueCountry}...\n\n<span class="pick-counter">This may take a minute${simNumMatches > 1 ? " or two" : ""}.</span>`);
     showTyping();
     setInputEnabled(false);
 
@@ -877,165 +1076,30 @@ async function simulateMatch() {
         return;
     }
 
-    let firstMatchEl = null;
+    skipWholeSeries = false;
+    skipCurrentMatch = false;
 
     for (const series of data.results) {
-        const teamA = series.team_a;
-        const teamB = series.team_b;
-
         for (let mi = 0; mi < series.matches.length; mi++) {
-            const match = series.matches[mi];
-            const matchTitle = match.match_number ? `Match ${match.match_number}` : "Match";
-            const venueStr = match.venue || "";
-
-            // Match header with pitch conditions
-            const headerDiv = document.createElement("div");
-            headerDiv.className = "match-header";
-            let pitchHtml = "";
-            if (match.pitch_desc) {
-                const desc = match.pitch_desc;
-                const highlighted = desc.replace(/(spinners?|pacers?|seamers?|swing|bounce|turn|fast bowlers?)/gi, '<span class="pitch-highlight">$1</span>');
-                pitchHtml = `<div class="pitch-info"><span class="badge badge-pitch">PITCH</span> <span>${highlighted}</span></div>`;
+            if (mi > 0 && !skipWholeSeries) {
+                await waitForNextMatch(mi + 1, series.matches.length);
             }
-            headerDiv.innerHTML = `<div class="match-header-title"><span class="match-name">${teamA}'s XI vs ${teamB}'s XI — ${matchTitle}</span><span class="match-format">${match.format || gameFormat}</span></div><div class="match-venue">${venueStr}</div>${pitchHtml}`;
-            messagesEl.appendChild(headerDiv);
-
-            if (!firstMatchEl) firstMatchEl = headerDiv;
-
-            // Toss
-            if (match.toss) {
-                addMsg(match.toss, "msg-bot");
-            }
-
-            // Render innings as structured tables with narratives
-            const innings = match.innings || [];
-            const segments = match.segments || [];
-
-            if (match.format === "Test" || (match.format || gameFormat) === "Test") {
-                // Test: render day-by-day with scorecard tables + situation
-                for (let si = 0; si < segments.length; si++) {
-                    const seg = segments[si];
-                    const segDiv = document.createElement("div");
-                    segDiv.className = "msg-sim-segment";
-
-                    let segHtml = `<div class="sim-segment-label">${seg.label}</div>`;
-                    if (seg.narrative) {
-                        segHtml += `<div class="sim-narrative">${seg.narrative}</div>`;
-                    }
-                    segDiv.innerHTML = segHtml;
-                    messagesEl.appendChild(segDiv);
-
-                    if (seg.snapshot) {
-                        const snap = seg.snapshot;
-
-                        // Stumps score line
-                        const stumpsDiv = document.createElement("div");
-                        stumpsDiv.className = "day-snapshot";
-                        let stumpsHtml = '<div class="stumps-scores">';
-                        snap.stumps.forEach(s => {
-                            stumpsHtml += `<div class="stumps-line">${s}</div>`;
-                        });
-                        stumpsHtml += '</div>';
-                        if (snap.situation) {
-                            stumpsHtml += `<div class="day-situation">${snap.situation}</div>`;
-                        }
-                        stumpsDiv.innerHTML = stumpsHtml;
-                        messagesEl.appendChild(stumpsDiv);
-
-                        // Full scorecard tables for innings completed this day
-                        if (snap.show_innings && snap.show_innings.length > 0) {
-                            for (const ii of snap.show_innings) {
-                                if (ii < innings.length) {
-                                    const inn = innings[ii];
-                                    const tableDiv = document.createElement("div");
-                                    tableDiv.innerHTML = renderBattingTable(inn, `Innings ${ii + 1}`) + renderBowlingTable(inn, `Bowling`);
-                                    messagesEl.appendChild(tableDiv);
-                                }
-                            }
-                        }
-
-                        // Partial card for the innings still in progress at stumps
-                        if (snap.partials && snap.partials.length > 0) {
-                            for (const part of snap.partials) {
-                                const pDiv = document.createElement("div");
-                                pDiv.innerHTML = renderBattingTable(part, "At stumps") + renderBowlingTable(part, "Bowling so far");
-                                messagesEl.appendChild(pDiv);
-                            }
-                        }
-                    }
-                }
-            } else {
-                // Limited overs: render each innings with tables
-                for (let ii = 0; ii < innings.length; ii++) {
-                    const inn = innings[ii];
-                    const seg = segments[ii] || {};
-                    const label = ii === 0 ? "First innings" : "Second innings";
-
-                    const segDiv = document.createElement("div");
-                    segDiv.className = "msg-sim-segment";
-                    segDiv.innerHTML = `<div class="sim-segment-label">${label}</div>`;
-                    messagesEl.appendChild(segDiv);
-
-                    const tableDiv = document.createElement("div");
-                    tableDiv.innerHTML = renderBattingTable(inn, "Batting") + renderBowlingTable(inn, "Bowling");
-                    messagesEl.appendChild(tableDiv);
-
-                    if (seg.narrative) {
-                        const narDiv = document.createElement("div");
-                        narDiv.className = "sim-narrative";
-                        narDiv.textContent = seg.narrative;
-                        messagesEl.appendChild(narDiv);
-                    }
-
-                    // Innings break: make the score + target unmissable
-                    if (ii === 0 && match.innings_break) {
-                        const bDiv = document.createElement("div");
-                        bDiv.className = "innings-break";
-                        bDiv.textContent = match.innings_break;
-                        messagesEl.appendChild(bDiv);
-                    }
-                }
-            }
-
-            // Result
-            const resultDiv = document.createElement("div");
-            resultDiv.innerHTML = renderMatchResult(match);
-            messagesEl.appendChild(resultDiv);
-
-            // Fantasy points for this match
-            const fantasyDiv = renderFantasyTable(match.fantasy, "Fantasy points — top performers");
-            if (fantasyDiv) messagesEl.appendChild(fantasyDiv);
-
-            // Running series score
-            if (match.series_status) {
-                const sDiv = document.createElement("div");
-                sDiv.className = "series-status";
-                sDiv.textContent = match.series_status;
-                messagesEl.appendChild(sDiv);
-            }
+            await revealMatch(series, series.matches[mi]);
         }
 
         if (series.series_summary) {
             const sumDiv = document.createElement("div");
             sumDiv.className = "msg msg-sim-summary";
             sumDiv.innerHTML = series.series_summary;
-            messagesEl.appendChild(sumDiv);
+            appendEl(sumDiv);
         }
-
         if (series.series_fantasy) {
             const lbDiv = renderFantasyTable(series.series_fantasy, "Series fantasy leaderboard");
-            if (lbDiv) messagesEl.appendChild(lbDiv);
+            if (lbDiv) appendEl(lbDiv);
         }
     }
 
     showPostSimOptions();
-
-    // Land the view at the START of the results (the "What next?" append above
-    // scrolls to the bottom, so this must run after it) — the user reads the
-    // simulation from where they clicked, scrolling down at their own pace.
-    if (firstMatchEl) {
-        setTimeout(() => firstMatchEl.scrollIntoView({ behavior: "auto", block: "start" }), 80);
-    }
 }
 
 function showPostDraftOptions() {
