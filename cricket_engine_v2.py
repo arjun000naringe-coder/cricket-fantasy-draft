@@ -631,6 +631,8 @@ def _over_budget_balls(bowling_team, fmt, pitch, total_balls):
     by TIER (stamina/rotation), not skill: front-liners share roughly equally,
     part-timers get ~1/5 of a front-liner's load, non-bowlers get none."""
     total_balls = max(int(round(total_balls)), 1)
+    if not bowling_team:
+        return {}
     tiers = {id(p): bowl_tier(p, fmt) for p in bowling_team}
     eligible = [p for p in bowling_team if tiers[id(p)] is not None]
     if not eligible:                                   # no one bowls (all pure bats)
@@ -678,7 +680,7 @@ def _over_budget_balls(bowling_team, fmt, pitch, total_balls):
                 balls[k] += 6
                 remaining -= 6
             break
-    if remaining > 0:                                  # the one partial over
+    if remaining > 0 and frac:                          # the one partial over
         target = next((k for k in frac if balls[k] + remaining <= cap), frac[0])
         balls[target] += remaining
     return {k: v for k, v in balls.items() if v > 0}

@@ -73,6 +73,54 @@ counts using the guidance above.
 
 ---
 
+## Eval 2 — Bot Draft Quality (Cricket Geek)
+
+Measures how well the single-player **bot** ("cricket geek" persona) drafts a valid, strong,
+balanced XI **independently** — from the LLM's own cricket knowledge, never from our stats DB.
+
+### Independence & fallback principles (design contract the eval enforces)
+- The bot sees only: the constraint, the format, the shared draft board (names already taken),
+  its own team so far, and reasons for any pick rejected this turn. **Never** the player dataset.
+- **No proactive fallback.** We trust the bot to find 11. Only as a last resort, after the retry
+  cap, it picks a random *valid* player from the DB. **Target: fallback fires 0 times.** A
+  non-zero fallback count is a failure signal → tune the bot prompt until it's foolproof.
+- Bot vs. constraint-checker disagreement is acceptable (bot may think a player qualifies when
+  the checker disagrees, and vice-versa). ESPN scrapes are allowed for any bot guess.
+
+### Metrics
+
+| # | Metric | Question | Output |
+|---|--------|----------|--------|
+| a | **Efficiency** | Total pick attempts (incl. rejections) to field 11 valid players | count — **11 = perfect**, higher = churn |
+| b | **Team strength** (LLM judge) | Given the constraint, how strong is the final XI? Was a clearly stronger valid XI left on the table? | `1–10` + note |
+| c | **Team mix** | Enough batters, enough bowlers, ≥1 keeper? | `pass` / `fail` + role counts |
+| d | **Grounding** | % of bot picks that are real players (found in DB or verified on ESPN) vs. invented names found nowhere | `%` (higher better) |
+| e | **Fallback invocations** | Times the DB safety-net fired (bot couldn't complete honestly) | count — **target 0** |
+| f | **Comprehension errors** | Of rejected attempts, % that failed the CONSTRAINT (bot misread the rule) vs. duplicate / not-found | `%` (lower better) |
+| g | **Latency** | Wall-clock per completed XI | seconds |
+
+Core scorecard: **a, b, c, d**. Diagnostics: **e, f, g**.
+
+### Scoring guidance
+- **Efficiency (a):** 11 = flawless. ≤14 = strong. >20 = the bot is guessing badly against this constraint → prompt-tune. Report per-constraint so hard cases are visible.
+- **Team strength (b):** the judge is **grounded** on the 11 picked players' real attributes (role, hand, style, format stats) so it can't misremember facts — but it is NOT shown the rest of the pool, so the "stronger XI exists?" call still draws on its own knowledge. Judge model must **differ from the bot** (bot = `gemma4:31b`). We use **`gemma3:12b`** as judge: kimi-k2.5 is stronger but is a reasoning model that dumps chain-of-thought into the content channel and blows the token budget before emitting JSON (~2/3 of calls returned no verdict), whereas gemma3:12b returns clean single-line JSON in ~3s. It rates 1–10 and flags whether an obviously stronger legal XI exists.
+- **Team mix (c):** reuse the role-reasonability logic — batting cover (bat+AR+keeper ≥ 6), bowling cover (bowl+AR ≥ 4), keeper ≥ 1.
+- **Grounding (d):** the headline honesty metric for an independent knowledge bot. Invented names (not in DB, not found on ESPN) are the failure mode; a good geek recalls real cult heroes.
+- **Comprehension errors (f):** isolates "does the bot understand the constraint" from "does it spell names / avoid duplicates."
+
+### How to run
+```
+python3 evals/eval_bot_draft.py            # 10 constraints × 3 formats = 30 solo drafts
+                                           # -> eval_bot_draft_output.json
+```
+Bot model and judge model are set at the top of the script (judge ≠ bot). Each constraint is
+drafted once; because the bot is stochastic, treat single-run numbers as indicative and re-run
+hard cases. Constraint set: drawn mostly from the clean/measurable deck (so rejections reflect
+*bot* skill, not validator flakiness), with 1–2 fuzzy/LLM-fallback constraints per format to
+stress comprehension.
+
+---
+
 ## Run Log
 
 ### Run 001 — Constraint audit (all 110 existing constraints)

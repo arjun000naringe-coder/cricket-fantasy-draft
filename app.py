@@ -1,3 +1,4 @@
+import json
 import os
 import re
 import time
@@ -6,6 +7,7 @@ from collections import OrderedDict, defaultdict, deque
 
 from flask import Flask, render_template, request, jsonify
 from game_engine import Game
+from bot_player import BotPlayer
 from constraints import get_random_constraint
 from prompt_generator import generate_prompt
 from llm_client import chat
@@ -15,6 +17,22 @@ app = Flask(__name__)
 # In-memory game store: newest-last, capped so a public instance can't grow unbounded.
 games = OrderedDict()
 MAX_GAMES = 300
+
+VOTES_FILE = os.path.join(os.path.dirname(__file__), "data", "votes.json")
+
+
+def _load_votes():
+    if os.path.exists(VOTES_FILE):
+        with open(VOTES_FILE) as f:
+            return json.load(f)
+    return []
+
+
+def _save_vote(vote):
+    all_votes = _load_votes()
+    all_votes.append(vote)
+    with open(VOTES_FILE, "w") as f:
+        json.dump(all_votes, f, indent=2)
 
 ROLE_ORDER = {"Batsman": 0, "Wicket-keeper": 1, "All-rounder": 2, "Bowler": 3}
 
@@ -84,7 +102,7 @@ def _format_stats_card(player, game_format):
         items = [
             ("Mat", fmt.get("matches", "–"), False),
             ("Runs", fmt.get("runs", 0), False),
-            ("Avg", v("bat_avg"), False),
+            ("BatAvg", v("bat_avg"), False),
             ("SR", v("bat_sr"), True),
             ("Wkts", fmt.get("wickets", 0), False),
             ("BowlAvg", v("bowl_avg"), False),
@@ -94,7 +112,7 @@ def _format_stats_card(player, game_format):
         items = [
             ("Mat", fmt.get("matches", "–"), False),
             ("Runs", fmt.get("runs", 0), False),
-            ("Avg", v("bat_avg"), False),
+            ("BatAvg", v("bat_avg"), False),
             ("Wkts", fmt.get("wickets", 0), False),
             ("BowlAvg", v("bowl_avg"), False),
         ]
@@ -182,7 +200,15 @@ def start_game():
         if not constraint:
             constraint = get_random_constraint(game_format)
 
-    game = Game(num_players, player_names, game_format, constraint, venue_country=venue_country)
+    vs_bot = data.get("vs_bot", False)
+    bots = {}
+    if vs_bot:
+        bot_name = "Cricket Geek"
+        player_names = [player_names[0], bot_name]
+        num_players = 2
+        bots[bot_name] = BotPlayer(bot_name, game_format, constraint)
+
+    game = Game(num_players, player_names, game_format, constraint, venue_country=venue_country, bots=bots)
     game_id = _register_game(game)
 
     from cricket_engine_v2 import country_pitch_desc
@@ -194,6 +220,7 @@ def start_game():
         "venue_country": venue_country,
         "pitch_desc": country_pitch_desc(venue_country),
         "current_turn": game.current_player,
+        "vs_bot": vs_bot,
     })
 
 
@@ -358,6 +385,68 @@ def get_team():
     else:
         teams = [_build_team_data(name, game) for name in game.player_names]
         return jsonify({"teams": teams, "format": game.game_format, "next_pick": game.current_pick_number})
+
+
+@app.route("/api/bot_pick", methods=["POST"])
+def bot_pick():
+    data = request.json
+    game_id = data.get("game_id")
+    game = games.get(game_id)
+    if not game:
+        return jsonify({"error": "Game not found."}), 404
+    if not game.is_bot(game.current_player):
+        return jsonify({"error": "Current player is not a bot."}), 400
+
+    res = game.bot_take_turn()
+    if not res["player"]:
+        return jsonify({"status": "failed", "message": "Bot couldn't find a valid pick."})
+
+    picked = game.all_picked[-1]
+    prev_idx = (game.current_turn_index - 1) % game.num_players
+    prev_player = game.player_names[prev_idx]
+    stats = _format_stats_card(picked, game.game_format)
+
+    return jsonify({
+        "status": "picked",
+        "player": _player_summary(picked, game.game_format),
+        "stats": stats,
+        "picked_for": prev_player,
+        "current_turn": game.current_player,
+        "pick_number": len(game.teams[prev_player]),
+        "next_pick": len(game.teams[game.current_player]) + 1,
+        "draft_complete": game.is_draft_complete(),
+        "attempts": len(res["attempts"]),
+        "fallback": res["fallback"],
+    })
+
+
+@app.route("/api/vote", methods=["POST"])
+def cast_vote():
+    data = request.json
+    game_id = data.get("game_id")
+    game = games.get(game_id)
+    if not game:
+        return jsonify({"error": "Game not found."}), 404
+    vote = {
+        "game_id": game_id,
+        "pick_number": data.get("pick_number"),
+        "player_name": _sanitize(data.get("player_name", "")),
+        "picked_for": _sanitize(data.get("picked_for", "")),
+        "vote": data.get("vote"),  # "up" or "down"
+        "constraint": game.constraint,
+        "format": game.game_format,
+        "timestamp": time.time(),
+    }
+    _save_vote(vote)
+    return jsonify({"status": "ok"})
+
+
+@app.route("/api/votes", methods=["GET"])
+def get_votes():
+    direction = request.args.get("filter", "down")
+    all_votes = _load_votes()
+    filtered = [v for v in all_votes if v["vote"] == direction] if direction != "all" else all_votes
+    return jsonify({"votes": filtered, "total": len(filtered)})
 
 
 @app.route("/api/reroll_constraint", methods=["POST"])

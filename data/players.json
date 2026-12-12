@@ -1650,7 +1650,7 @@
   {
     "name": "Shane Warne",
     "country": "Australia",
-    "role": "All-rounder",
+    "role": "Bowler",
     "bat_hand": "Right",
     "bowl_style": "Leg break googly",
     "formats": {
@@ -1849,7 +1849,7 @@
   {
     "name": "Wasim Akram",
     "country": "Pakistan",
-    "role": "All-rounder",
+    "role": "Bowler",
     "bat_hand": "Left",
     "bowl_style": "Left-arm fast",
     "formats": {
@@ -1953,7 +1953,7 @@
   {
     "name": "Curtly Ambrose",
     "country": "West Indies",
-    "role": "All-rounder",
+    "role": "Bowler",
     "bat_hand": "Left",
     "bowl_style": "Right-arm fast",
     "formats": {
@@ -2289,7 +2289,7 @@
   {
     "name": "Stuart Broad",
     "country": "England",
-    "role": "All-rounder",
+    "role": "Bowler",
     "bat_hand": "Left",
     "bowl_style": "Right-arm medium-fast",
     "formats": {
@@ -2469,7 +2469,7 @@
   {
     "name": "Pat Cummins",
     "country": "Australia",
-    "role": "All-rounder",
+    "role": "Bowler",
     "bat_hand": "Right",
     "bowl_style": "Right-arm fast",
     "formats": {
@@ -2559,7 +2559,7 @@
   {
     "name": "Mitchell Starc",
     "country": "Australia",
-    "role": "All-rounder",
+    "role": "Bowler",
     "bat_hand": "Left",
     "bowl_style": "Left-arm fast",
     "formats": {
@@ -2739,7 +2739,7 @@
   {
     "name": "Tim Southee",
     "country": "New Zealand",
-    "role": "All-rounder",
+    "role": "Bowler",
     "bat_hand": "Right",
     "bowl_style": "Right-arm medium-fast",
     "formats": {
@@ -3009,7 +3009,7 @@
   {
     "name": "Anil Kumble",
     "country": "India",
-    "role": "All-rounder",
+    "role": "Bowler",
     "bat_hand": "Right",
     "bowl_style": "Leg break googly",
     "formats": {
@@ -3061,7 +3061,7 @@
   {
     "name": "Harbhajan Singh",
     "country": "India",
-    "role": "All-rounder",
+    "role": "Bowler",
     "bat_hand": "Right",
     "bowl_style": "Right-arm offbreak",
     "formats": {
@@ -6741,7 +6741,7 @@
   {
     "name": "Brett Lee",
     "country": "Australia",
-    "role": "All-rounder",
+    "role": "Bowler",
     "bat_hand": "Right",
     "bowl_style": "Right-arm fast",
     "formats": {
@@ -6831,7 +6831,7 @@
   {
     "name": "Zaheer Khan",
     "country": "India",
-    "role": "All-rounder",
+    "role": "Bowler",
     "bat_hand": "Right",
     "bowl_style": "Left-arm medium-fast",
     "formats": {
@@ -7745,7 +7745,7 @@
   {
     "name": "Rashid Khan",
     "country": "Afghanistan",
-    "role": "All-rounder",
+    "role": "Bowler",
     "bat_hand": "Right",
     "bowl_style": "Leg break googly",
     "formats": {
@@ -8406,7 +8406,7 @@
   {
     "name": "Darren Sammy",
     "country": "West Indies",
-    "role": "All-rounder",
+    "role": "Bowler",
     "bat_hand": "Right",
     "bowl_style": "Right-arm medium fast",
     "formats": {
@@ -8908,7 +8908,7 @@
   {
     "name": "Mashrafe Mortaza",
     "country": "Bangladesh",
-    "role": "All-rounder",
+    "role": "Bowler",
     "bat_hand": "Right",
     "bowl_style": "Right-arm medium-fast",
     "formats": {
@@ -8998,7 +8998,7 @@
   {
     "name": "Brendon Taylor",
     "country": "Zimbabwe",
-    "role": "Batsman",
+    "role": "Wicket-keeper",
     "bat_hand": "Right",
     "bowl_style": "N/A",
     "formats": {
@@ -10144,7 +10144,7 @@
   {
     "name": "Mitchell Johnson",
     "country": "Australia",
-    "role": "All-rounder",
+    "role": "Bowler",
     "bat_hand": "Left",
     "bowl_style": "Left-arm fast",
     "formats": {
@@ -10556,7 +10556,7 @@
   {
     "name": "Samuel Matthew Curran",
     "country": "England",
-    "role": "All-rounder",
+    "role": "Bowler",
     "bat_hand": "Left",
     "bowl_style": "Left-arm medium-fast",
     "formats": {
@@ -16110,7 +16110,7 @@
   {
     "name": "Mehidy Hasan Miraz",
     "country": "Bangladesh",
-    "role": "All-rounder",
+    "role": "Bowler",
     "bat_hand": "Right",
     "bowl_style": "Right-arm offbreak",
     "formats": {
@@ -18840,7 +18840,7 @@
   {
     "name": "Malcolm Marshall",
     "country": "West Indies",
-    "role": "All-rounder",
+    "role": "Bowler",
     "bat_hand": "Right",
     "bowl_style": "Right-arm fast",
     "formats": {
@@ -22291,7 +22291,7 @@
   {
     "name": "Narangoda Liyanaarachchilage Thisara Chirantha Perera",
     "country": "Sri Lanka",
-    "role": "All-rounder",
+    "role": "Bowler",
     "bat_hand": "Left",
     "bowl_style": "Right-arm medium-fast",
     "formats": {
@@ -25062,7 +25062,7 @@
   {
     "name": "Ahmed Shehzad",
     "country": "Pakistan",
-    "role": "All-rounder",
+    "role": "Batsman",
     "bat_hand": "Right",
     "bowl_style": "Leg break",
     "formats": {
@@ -25655,7 +25655,7 @@
     "espn_id": "823509",
     "name": "Glenn Phillips",
     "country": "New Zealand",
-    "role": "All-rounder",
+    "role": "Batsman",
     "bat_hand": "Right",
     "bowl_style": "Right-arm offbreak",
     "formats": {

@@ -839,16 +839,21 @@ def fetch_player_profile_espn(player_id, search_full_name=None, search_country=N
 
 
 def _determine_role(formats, bowl_style):
-    # International formats only — the combined "T20" block would double-count.
-    intl = [f for k, f in formats.items() if k in FORMAT_LABELS]
-    total_runs = sum(f.get("runs", 0) for f in intl)
-    total_wickets = sum(f.get("wickets", 0) for f in intl)
-    total_stumpings = sum(f.get("stumpings", 0) for f in intl)
+    intl_keys = {"Test", "ODI", "T20I"}
+    intl = {k: f for k, f in formats.items() if k in intl_keys}
+    total_runs = sum(f.get("runs", 0) or 0 for f in intl.values())
+    total_wickets = sum(f.get("wickets", 0) or 0 for f in intl.values())
+    total_stumpings = sum(f.get("stumpings", 0) or 0 for f in intl.values())
+    best_bat_avg = max((f.get("bat_avg", 0) or 0 for f in intl.values()), default=0)
 
     if total_stumpings > 5:
         return "Wicket-keeper"
-    if total_runs > 2000 and total_wickets > 100:
+    if total_runs > 2000 and total_wickets > 100 and best_bat_avg >= 25:
         return "All-rounder"
+    if total_wickets > 100 and best_bat_avg < 25:
+        return "Bowler"
+    if total_runs > 3000 and total_wickets <= 100:
+        return "Batsman"
     if total_wickets > 50 and total_runs < 2000:
         return "Bowler"
     if total_runs > 1000:

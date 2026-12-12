@@ -13,6 +13,7 @@ let pickCount = 0;
 let pendingConfirm = null;
 let currentTurnPlayer = "";
 let currentTurnIndex = 0;
+let vsBot = false;
 
 let typeQueue = Promise.resolve();
 
@@ -166,6 +167,34 @@ function commentaryMsg(text) {
     scrollToBottom();
 }
 
+function showVoteButtons(playerName, pickedFor, pickNumber) {
+    const div = document.createElement("div");
+    div.className = "vote-buttons";
+    const up = document.createElement("button");
+    up.className = "vote-btn vote-up";
+    up.textContent = "▲";
+    up.title = "Good pick";
+    const down = document.createElement("button");
+    down.className = "vote-btn vote-down";
+    down.textContent = "▼";
+    down.title = "Something went wrong";
+    function cast(direction) {
+        up.disabled = true; down.disabled = true;
+        const chosen = direction === "up" ? up : down;
+        chosen.classList.add("vote-active");
+        fetch("/api/vote", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ game_id: gameId, player_name: playerName, picked_for: pickedFor, pick_number: pickNumber, vote: direction }),
+        });
+    }
+    up.onclick = () => cast("up");
+    down.onclick = () => cast("down");
+    div.appendChild(up);
+    div.appendChild(down);
+    messagesEl.appendChild(div);
+}
+
 // --- Setup flow ---
 
 function startSetup() {
@@ -196,16 +225,32 @@ function handleNumPlayers(n) {
     playerNames = [];
     currentNamingIndex = 0;
     if (n === 1) {
-        state = "ask_name";
-        botMsg("What's your name?");
-        inputEl.placeholder = "enter your name...";
-        setInputEnabled(true);
+        const div = botMsg("How do you want to play?");
+        const opts = document.createElement("div");
+        opts.className = "setup-options";
+        const soloBtn = document.createElement("button");
+        soloBtn.textContent = "Draft solo";
+        soloBtn.onclick = () => { disableAllButtons(); userMsg("Draft solo"); vsBot = false; askPlayerName(); };
+        opts.appendChild(soloBtn);
+        const botBtn = document.createElement("button");
+        botBtn.textContent = "Play vs Bot";
+        botBtn.onclick = () => { disableAllButtons(); userMsg("Play vs Bot"); vsBot = true; askPlayerName(); };
+        opts.appendChild(botBtn);
+        div.appendChild(opts);
+        setInputEnabled(false);
     } else {
         state = "ask_name";
         botMsg(`${n} players — nice.\n\nPlayer 1, what's your name?`);
         inputEl.placeholder = "enter player 1's name...";
         setInputEnabled(true);
     }
+}
+
+function askPlayerName() {
+    state = "ask_name";
+    botMsg("What's your name?");
+    inputEl.placeholder = "enter your name...";
+    setInputEnabled(true);
 }
 
 function handleName(text) {
@@ -221,7 +266,11 @@ function handleName(text) {
         return;
     }
 
-    if (numPlayers === 1) {
+    if (vsBot) {
+        numPlayers = 2;
+        playerNames = [name, "Cricket Geek"];
+        botMsg(`Good to have you, <b>${escapeHtml(name)}</b>. You're drafting against the <b>Cricket Geek</b> bot.`);
+    } else if (numPlayers === 1) {
         botMsg("Good to have you, <b>" + escapeHtml(name) + "</b>.");
     } else {
         botMsg("Welcome, <b>" + escapeHtml(name) + "</b>.\n\nAll players in: " + playerNames.map(n => `<b>${escapeHtml(n)}</b>`).join(", "));
@@ -377,6 +426,7 @@ async function startDraft(c) {
             venue_country: simVenueCountry || "Worldwide",
             constraint_choice: "custom",
             custom_constraint: constraint,
+            vs_bot: vsBot,
         }),
     });
     const data = await resp.json();
@@ -413,6 +463,7 @@ async function handlePickSuccess(data) {
 
     if (data.stats) statsMsg(data.stats);
     if (data.commentary) commentaryMsg(data.commentary);
+    showVoteButtons(p.name, data.picked_for, data.pick_number);
 
     if (data.draft_complete) {
         await botMsgTyped("Draft complete!");
@@ -425,7 +476,52 @@ async function handlePickSuccess(data) {
             addMsg(`<span class="pick-counter">Pick ${data.next_pick} of 11</span>`, "msg-bot");
         }
         inputEl.placeholder = numPlayers > 1 ? `${currentTurnPlayer}'s pick...` : "pick a cricketer...";
+
+        if (vsBot && currentTurnPlayer === "Cricket Geek") {
+            setInputEnabled(false);
+            await doBotPick();
+            return;
+        }
     }
+    setInputEnabled(true);
+}
+
+async function doBotPick() {
+    showTyping();
+    const resp = await fetch("/api/bot_pick", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ game_id: gameId }),
+    });
+    const data = await resp.json();
+    hideTyping();
+
+    if (data.status !== "picked") {
+        botMsg(data.message || "Bot couldn't find a valid pick.");
+        setInputEnabled(true);
+        return;
+    }
+
+    const p = data.player;
+    const tries = data.attempts > 1 ? ` <span class="bot-tries">(${data.attempts} tries)</span>` : "";
+    addMsg(`${escapeHtml(p.name)}${tries}`, "msg-user player-1");
+
+    if (data.stats) statsMsg(data.stats);
+    showVoteButtons(p.name, data.picked_for, data.pick_number);
+
+    pickCount = data.pick_number;
+    currentTurnPlayer = data.current_turn || "";
+    currentTurnIndex = getPlayerIndex(currentTurnPlayer);
+
+    if (data.draft_complete) {
+        await botMsgTyped("Draft complete!");
+        state = "complete";
+        showPostDraftOptions();
+        return;
+    }
+
+    showTurnBanner(currentTurnPlayer, data.next_pick);
+    inputEl.placeholder = `${currentTurnPlayer}'s pick...`;
     setInputEnabled(true);
 }
 
@@ -860,7 +956,7 @@ function renderMatchSituation(innings, matchFormat) {
 // --- Staged reveal: the match unfolds in beats (toss, phases/days, cards,
 // --- innings break, result), with skip controls for impatient viewers.
 
-const BEAT_DELAYS = { toss: 1800, phase: 3800, card: 2600, break: 2800, day: 4200 };
+const BEAT_DELAYS = { toss: 2000, phase: 2200, card: 1200, break: 2800, day: 5000, narrative: 0 };
 
 let skipCurrentMatch = false;
 let skipWholeSeries = false;
@@ -892,30 +988,80 @@ function renderMatchHeaderEl(series, match) {
 function renderPhaseBeatEl(beat) {
     const div = document.createElement("div");
     div.className = "phase-beat";
-    let html = `<div class="phase-label">${beat.label} — ${beat.team}</div>`;
-    html += `<div class="phase-score">${beat.score}/${beat.wickets} <span class="phase-overs">after ${beat.over_end} ov</span></div>`;
+    let html = `<div class="phase-header"><span class="phase-label">${beat.label} — ${beat.team}</span><span class="phase-score-badge">${beat.score}/${beat.wickets} <span class="phase-overs">(${beat.over_end} ov)</span></span></div>`;
     if (beat.equation) {
         html += `<div class="phase-equation">${beat.equation}</div>`;
     }
-    for (const f of (beat.falls || [])) {
-        html += `<div class="wicket-line"><span class="wicket-tag">W</span> ${f.text} <span class="wicket-at">${f.at} · ov ${f.over}</span></div>`;
-    }
-    if (beat.narrative) {
-        html += `<div class="sim-narrative">${beat.narrative}</div>`;
+    if ((beat.falls || []).length > 0) {
+        html += `<div class="wickets-summary">`;
+        for (const f of beat.falls) {
+            html += `<div class="wicket-line"><span class="wicket-tag">W</span> ${f.text} <span class="wicket-at">${f.at} · ov ${f.over}</span></div>`;
+        }
+        html += `</div>`;
     }
     div.innerHTML = html;
     return div;
 }
 
+function renderNarrativeEl(beat) {
+    const div = document.createElement("div");
+    div.className = "sim-narrative-block";
+    div.innerHTML = "";
+    div._narrativeText = beat.narrative || "";
+    return div;
+}
+
+function typeWords(el, html, wordDelay) {
+    return new Promise(resolve => {
+        const words = html.split(/(?<=\s)/);
+        el.innerHTML = '';
+        el.classList.add('cursor-blink');
+        let i = 0;
+        let buf = '';
+        function tick() {
+            if (i >= words.length) {
+                el.classList.remove('cursor-blink');
+                resolve();
+                return;
+            }
+            buf += words[i];
+            el.innerHTML = buf;
+            i++;
+            scrollToBottom();
+            setTimeout(tick, wordDelay);
+        }
+        tick();
+    });
+}
+
+async function typeNarrative(el, skip) {
+    if (!el._narrativeText) return;
+    if (skip) {
+        el.innerHTML = el._narrativeText;
+        scrollToBottom();
+        return;
+    }
+    await typeWords(el, el._narrativeText, 25);
+}
+
 function renderLOInningsCardEls(match, ii) {
     const inn = (match.innings || [])[ii];
     if (!inn) return [];
-    const segDiv = document.createElement("div");
-    segDiv.className = "msg-sim-segment";
-    segDiv.innerHTML = `<div class="sim-segment-label">${ii === 0 ? "First innings" : "Second innings"} — full card</div>`;
+    const wrapper = document.createElement("div");
+    wrapper.className = "scorecard-toggle";
+    const toggle = document.createElement("button");
+    toggle.className = "scorecard-toggle-btn";
+    toggle.textContent = `${ii === 0 ? "1st" : "2nd"} innings scorecard — ${inn.total}/${inn.wickets} (${inn.overs} ov)`;
     const tableDiv = document.createElement("div");
+    tableDiv.className = "scorecard-body collapsed";
     tableDiv.innerHTML = renderBattingTable(inn, "Batting") + renderBowlingTable(inn, "Bowling");
-    return [segDiv, tableDiv];
+    toggle.onclick = () => {
+        tableDiv.classList.toggle("collapsed");
+        toggle.classList.toggle("open");
+    };
+    wrapper.appendChild(toggle);
+    wrapper.appendChild(tableDiv);
+    return [wrapper];
 }
 
 function renderBreakEl(match) {
@@ -933,12 +1079,15 @@ function renderDaySegmentEls(match, si) {
 
     const segDiv = document.createElement("div");
     segDiv.className = "msg-sim-segment";
-    let segHtml = `<div class="sim-segment-label">${seg.label}</div>`;
-    if (seg.narrative) {
-        segHtml += `<div class="sim-narrative">${seg.narrative}</div>`;
-    }
-    segDiv.innerHTML = segHtml;
+    segDiv.innerHTML = `<div class="sim-segment-label">${seg.label}</div>`;
     els.push(segDiv);
+
+    if (seg.narrative) {
+        const narrDiv = document.createElement("div");
+        narrDiv.className = "sim-narrative-block";
+        narrDiv._narrativeText = seg.narrative;
+        els.push(narrDiv);
+    }
 
     if (seg.snapshot) {
         const snap = seg.snapshot;
@@ -953,17 +1102,30 @@ function renderDaySegmentEls(match, si) {
         stumpsDiv.innerHTML = stumpsHtml;
         els.push(stumpsDiv);
 
-        for (const ii of (snap.show_innings || [])) {
-            if (ii < innings.length) {
-                const tableDiv = document.createElement("div");
-                tableDiv.innerHTML = renderBattingTable(innings[ii], `Innings ${ii + 1}`) + renderBowlingTable(innings[ii], `Bowling`);
-                els.push(tableDiv);
+        const hasCards = (snap.show_innings || []).length > 0 || (snap.partials || []).length > 0;
+        if (hasCards) {
+            const wrapper = document.createElement("div");
+            wrapper.className = "scorecard-toggle";
+            const toggle = document.createElement("button");
+            toggle.className = "scorecard-toggle-btn";
+            toggle.textContent = `${seg.label} — full scorecard`;
+            const tableDiv = document.createElement("div");
+            tableDiv.className = "scorecard-body collapsed";
+            for (const ii of (snap.show_innings || [])) {
+                if (ii < innings.length) {
+                    tableDiv.innerHTML += renderBattingTable(innings[ii], `Innings ${ii + 1}`) + renderBowlingTable(innings[ii], `Bowling`);
+                }
             }
-        }
-        for (const part of (snap.partials || [])) {
-            const pDiv = document.createElement("div");
-            pDiv.innerHTML = renderBattingTable(part, "At stumps") + renderBowlingTable(part, "Bowling so far");
-            els.push(pDiv);
+            for (const part of (snap.partials || [])) {
+                tableDiv.innerHTML += renderBattingTable(part, "At stumps") + renderBowlingTable(part, "Bowling so far");
+            }
+            toggle.onclick = () => {
+                tableDiv.classList.toggle("collapsed");
+                toggle.classList.toggle("open");
+            };
+            wrapper.appendChild(toggle);
+            wrapper.appendChild(tableDiv);
+            els.push(wrapper);
         }
     }
     return els;
@@ -1004,18 +1166,31 @@ async function revealMatch(series, match) {
             if (beat.text) appendEl(addMsgEl(beat.text));
         } else if (beat.t === "phase") {
             appendEl(renderPhaseBeatEl(beat));
+        } else if (beat.t === "narrative") {
+            const el = renderNarrativeEl(beat);
+            appendEl(el);
+            await typeNarrative(el, skipCurrentMatch || skipWholeSeries);
         } else if (beat.t === "card") {
             renderLOInningsCardEls(match, beat.innings).forEach(appendEl);
         } else if (beat.t === "break") {
             if (match.innings_break) appendEl(renderBreakEl(match));
         } else if (beat.t === "day") {
-            renderDaySegmentEls(match, beat.i).forEach(appendEl);
+            const dayEls = renderDaySegmentEls(match, beat.i);
+            for (const el of dayEls) {
+                appendEl(el);
+                if (el._narrativeText) {
+                    await typeNarrative(el, skipCurrentMatch || skipWholeSeries);
+                }
+            }
         } else if (beat.t === "result") {
             break;
         }
         await beatPause(beat.t);
     }
 
+    if (!skipCurrentMatch && !skipWholeSeries) {
+        await new Promise(r => setTimeout(r, 1500));
+    }
     renderResultEls(match).forEach(appendEl);
     if (skipBtn) skipBtn.remove();
     skipCurrentMatch = false;
@@ -1186,6 +1361,7 @@ function resetGame() {
     pendingConfirm = null;
     currentTurnPlayer = "";
     currentTurnIndex = 0;
+    vsBot = false;
     simNumMatches = 1;
     simVenueCountry = "";
     messagesEl.innerHTML = "";

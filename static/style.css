@@ -392,6 +392,45 @@ header h1 {
     font-weight: 600;
 }
 
+.scorecard-toggle {
+    margin: 6px 0;
+}
+
+.scorecard-toggle-btn {
+    width: 100%;
+    text-align: left;
+    background: #161b22;
+    border: 1px solid #30363d;
+    border-radius: 6px;
+    color: #7d8590;
+    font-size: 13px;
+    padding: 8px 12px;
+    cursor: pointer;
+    transition: all 0.15s;
+}
+
+.scorecard-toggle-btn::before {
+    content: "\25B6  ";
+    font-size: 10px;
+}
+
+.scorecard-toggle-btn.open::before {
+    content: "\25BC  ";
+}
+
+.scorecard-toggle-btn:hover {
+    border-color: #58a6ff;
+    color: #d0d7de;
+}
+
+.scorecard-body.collapsed {
+    display: none;
+}
+
+.scorecard-body {
+    animation: beat-in 0.25s ease-out;
+}
+
 .innings-break {
     margin: 10px 0;
     padding: 10px 14px;
@@ -439,39 +478,57 @@ header h1 {
     to   { opacity: 1; transform: none; }
 }
 
+.phase-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+}
+
 .phase-beat .phase-label {
     color: #58a6ff;
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 1px;
-    margin-bottom: 4px;
 }
 
-.phase-beat .phase-score {
-    color: #f0f6fc;
-    font-size: 24px;
-    font-weight: 700;
+.phase-score-badge {
+    color: #d0d7de;
+    font-size: 14px;
+    font-weight: 600;
+    background: #21262d;
+    padding: 2px 10px;
+    border-radius: 12px;
+    border: 1px solid #30363d;
 }
 
-.phase-beat .phase-score .phase-overs {
-    color: #9aa4af;
-    font-size: 15px;
+.phase-score-badge .phase-overs {
+    color: #7d8590;
+    font-size: 12px;
     font-weight: 400;
+}
+
+.phase-beat .sim-narrative {
+    margin: 0;
 }
 
 .phase-beat .phase-equation {
     color: #e3b341;
-    font-size: 16px;
+    font-size: 14px;
     font-weight: 600;
-    margin-top: 4px;
+    margin-top: 8px;
+}
+
+.wickets-summary {
+    margin-top: 8px;
 }
 
 .phase-beat .wicket-line {
     color: #d0d7de;
-    font-size: 15px;
-    margin-top: 6px;
-    padding: 4px 8px;
+    font-size: 13px;
+    margin-top: 4px;
+    padding: 3px 8px;
     background: #2d1517;
     border-radius: 4px;
 }
@@ -483,12 +540,8 @@ header h1 {
 }
 
 .phase-beat .wicket-line .wicket-at {
-    color: #9aa4af;
-    font-size: 13px;
-}
-
-.phase-beat .sim-narrative {
-    margin-top: 6px;
+    color: #7d8590;
+    font-size: 12px;
 }
 
 .skip-reveal-btn {
@@ -588,10 +641,22 @@ header h1 {
 /* Narrative */
 
 .sim-narrative {
-    color: #8b949e;
-    font-size: 16px;
-    font-style: italic;
-    padding: 4px 0;
+    color: #d0d7de;
+    font-size: 15px;
+    line-height: 1.55;
+    padding: 2px 0;
+}
+
+.sim-narrative-block {
+    color: #e6edf3;
+    font-size: 15px;
+    line-height: 1.6;
+    padding: 12px 16px;
+    margin: 8px 0;
+    border-left: 3px solid #58a6ff;
+    background: linear-gradient(135deg, #161b22 0%, #0d1117 100%);
+    border-radius: 0 6px 6px 0;
+    min-height: 24px;
 }
 
 /* Day snapshot (Test match per-day scorecard) */
@@ -885,6 +950,44 @@ header h1 {
     margin: 4px 0;
     text-transform: uppercase;
     letter-spacing: 0.5px;
+}
+
+.bot-tries {
+    font-size: 11px;
+    color: #7d8590;
+    font-weight: 400;
+}
+
+.vote-buttons {
+    display: flex;
+    gap: 6px;
+    margin: 2px 0 8px 0;
+}
+
+.vote-btn {
+    background: transparent;
+    border: 1px solid #30363d;
+    color: #7d8590;
+    font-size: 12px;
+    padding: 2px 10px;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.15s;
+}
+
+.vote-btn:hover:not(:disabled) {
+    border-color: #58a6ff;
+    color: #d0d7de;
+}
+
+.vote-up.vote-active {
+    border-color: #3fb950;
+    color: #3fb950;
+}
+
+.vote-down.vote-active {
+    border-color: #f85149;
+    color: #f85149;
 }
 
 /* The constraint is the rule of the whole game — give it a callout */

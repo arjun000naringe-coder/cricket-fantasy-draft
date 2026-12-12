@@ -427,8 +427,8 @@ def _lo_overs(inn):
 
 
 def _lo_segment_facts(m):
-    """Per-phase narration segments. Also computes (and caches on the innings)
-    the phase snapshots that the reveal beats and serialization reuse."""
+    """Per-innings narration segments (one per innings, not per phase).
+    Also computes and caches the phase snapshots for reveal beats."""
     inn1, inn2 = m["innings"][0], m["innings"][1]
     fmt = m["format"]
     if "phases" not in inn1:
@@ -438,19 +438,28 @@ def _lo_segment_facts(m):
 
     segs = []
     for ii, inn in enumerate(m["innings"]):
+        lines = [f"{inn['batting_team']} scored {inn['total']}/{inn['wickets']} "
+                 f"in {_lo_overs(inn)} overs"]
+        for b in inn["batting"]:
+            if b["runs"] >= 30 or b["balls"] >= 25:
+                out_text = f" ({b['out']})" if b["out"] else " (not out)"
+                lines.append(f"  {b['name']}: {b['runs']} off {b['balls']} balls{out_text}")
+        lines.append("")
+        lines.append("Wickets:")
         for ph in inn["phases"]:
-            lines = [f"{inn['batting_team']} {ph['score']}/{ph['wickets']} "
-                     f"after {ph['over_end']} overs ({ph['label']})"]
             for f in ph["falls"]:
-                lines.append(f"WICKET: {f['text']} — {f['at']} in over {f['over']}")
-            if ph.get("equation"):
-                lines.append(ph["equation"])
-            if ii == 0 and ph["is_last"]:
-                lines.append(f"TARGET: {_innings_break_line(m)}")
-            if ii == 1 and ph["is_last"]:
-                lines.append(_match_summary_text(m))
-            segs.append({"label": f"{ph['label']} — {inn['batting_team']}",
-                         "facts": "\n".join(lines)})
+                lines.append(f"  {f['text']} — {f['at']} in over {f['over']}")
+        lines.append("")
+        lines.append("Bowling:")
+        for b in inn["bowling"]:
+            if b["wickets"] > 0 or b["overs"] != "0":
+                lines.append(f"  {b['name']}: {b['wickets']}/{b['runs']} in {b['overs']} overs")
+        if ii == 0:
+            lines.append(f"\nTARGET: {_innings_break_line(m)}")
+        if ii == 1:
+            lines.append(f"\nRESULT: {_match_summary_text(m)}")
+        label = f"{'First' if ii == 0 else 'Second'} innings — {inn['batting_team']}"
+        segs.append({"label": label, "facts": "\n".join(lines)})
     return segs
 
 
@@ -477,16 +486,16 @@ def _segment_facts(m):
 
 
 def _narrate_segment(label, facts, venue, pitch_desc, game_format):
-    prompt = f"""You are a cricket commentator narrating the {label} of a {game_format} match at {venue}.
+    prompt = f"""You are a cricket commentator narrating {label} of a {game_format} match at {venue}.
 The pitch: {pitch_desc}.
 
-These are the CONFIRMED facts of this {label} — every score, name and result is final. Do not change, contradict, or add to them:
+These are the CONFIRMED facts — every score, name, and dismissal is final:
 {facts}
 
-Write ONE sentence of vivid commentary for this {label}. Focus on the key turning point or mood of the day. Do NOT restate scores or stats — those are shown separately. No markdown, no headings — return ONLY the single sentence."""
+Write 3-4 sentences of match commentary grounded in these facts. Reference the actual scores and name players — who scored what, who took wickets, key dismissals. Build the story arc — was it dominance, a fightback, a collapse? Write as a highlights narrator. No markdown, no headings, no bullet points. Keep it under 120 words."""
     try:
         return chat(messages=[{"role": "user", "content": prompt}],
-                    system=SYSTEM_PROMPT, max_tokens=80, model=SIM_MODEL).strip()
+                    system=SYSTEM_PROMPT, max_tokens=200, model=SIM_MODEL).strip()
     except Exception:
         return ""
 
@@ -712,19 +721,19 @@ def _assemble_match(m, venue, match_number, segment_facts, narrations, key_prefi
             reveal.append({"t": "day", "i": si})
         reveal.append({"t": "result"})
     else:
-        si = 0
         for ii, inn in enumerate(m.get("innings", [])):
             for ph in inn.get("phases", []):
-                key = (key_prefix, si) if key_prefix is not None else si
                 reveal.append({
                     "t": "phase", "innings": ii,
                     "label": ph["label"], "team": inn["batting_team"],
                     "score": ph["score"], "wickets": ph["wickets"],
                     "over_end": ph["over_end"], "falls": ph["falls"],
                     "equation": ph.get("equation"),
-                    "narrative": _clean_for_web(narrations.get(key, "") or ""),
                 })
-                si += 1
+            key = (key_prefix, ii) if key_prefix is not None else ii
+            narr_text = _clean_for_web(narrations.get(key, "") or "")
+            reveal.append({"t": "narrative", "innings": ii,
+                           "team": inn["batting_team"], "narrative": narr_text})
             reveal.append({"t": "card", "innings": ii})
             if ii == 0:
                 reveal.append({"t": "break"})

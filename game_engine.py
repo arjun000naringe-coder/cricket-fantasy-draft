@@ -22,7 +22,7 @@ def _is_valid_player_name(name):
 
 
 class Game:
-    def __init__(self, num_players, player_names, game_format, constraint, venue_country="Worldwide"):
+    def __init__(self, num_players, player_names, game_format, constraint, venue_country="Worldwide", bots=None):
         self.num_players = num_players
         self.player_names = player_names
         self.game_format = game_format
@@ -33,6 +33,11 @@ class Game:
         self.all_picked = []
         self.hinted_players = []
         self.players_db = load_players()
+        self.bots = bots or {}   # name -> BotPlayer
+        self._bot_rejected = {}  # name -> [(tried_name, reason)] persisted across the whole draft
+
+    def is_bot(self, name):
+        return name in self.bots
 
     @property
     def current_player(self):
@@ -184,6 +189,68 @@ class Game:
         self.all_picked.append(player_data)
         self.advance_turn()
         return True, f"{player_data['name']} added to {prev_player}'s team!", None
+
+    def bot_take_turn(self, max_attempts=12):
+        """Drive one bot pick through the normal make_pick path.
+
+        Returns a transcript dict: the resolved pick, every attempt (name, ok, reason),
+        and whether the last-resort DB fallback fired. Fallback is expected to be RARE
+        (target: never) — a non-zero count is a signal to tune the bot prompt.
+        """
+        bot = self.bots[self.current_player]
+        me = self.current_player
+        attempts = []
+        # Draft-level memory: never re-try a name that already failed this draft.
+        rejected = self._bot_rejected.setdefault(me, [])
+
+        for _ in range(max_attempts):
+            name = bot.next_pick(
+                already_picked=[p["name"] for p in self.all_picked],
+                own_team=[p["name"] for p in self.teams[me]],
+                rejected_this_turn=rejected,
+            )
+            success, message, action = self.make_pick(name)
+
+            # No human in the loop: auto-resolve confirm/choose.
+            if action:
+                action_type, data = action
+                confirmed = data if action_type == "confirm" else (data[0] if data else None)
+                if confirmed:
+                    success, message, _ = self.make_pick(name, confirmed_player=confirmed)
+
+            attempts.append({"name": name, "success": bool(success), "reason": message})
+            if success:
+                return {"player": self.all_picked[-1]["name"], "attempts": attempts,
+                        "fallback": False}
+            rejected.append((name, message))
+
+        # Last resort: a random valid player from the DB (breaks independence once).
+        fb = self._fallback_valid_pick()
+        if fb:
+            success, message, _ = self.make_pick(fb["name"], confirmed_player=fb)
+            attempts.append({"name": fb["name"], "success": bool(success),
+                             "reason": "FALLBACK: " + str(message)})
+            return {"player": fb["name"], "attempts": attempts, "fallback": True}
+        return {"player": None, "attempts": attempts, "fallback": True}
+
+    def _fallback_valid_pick(self):
+        import random
+        picked = {p["name"].lower() for p in self.all_picked}
+        pool = [p for p in self.players_db
+                if self.game_format in p.get("formats", {})
+                and p["name"].lower() not in picked]
+        random.shuffle(pool)
+        # Prefer players the programmatic checker can confirm valid.
+        for p in pool:
+            res = validate_constraint(p, self.constraint, self.game_format)
+            if res is not None and res[0]:
+                return p
+        # Fuzzy constraint: fall back to the LLM verdict on a few candidates.
+        for p in pool[:10]:
+            is_valid, _ = validate_player_against_constraint(p, self.constraint, self.game_format)
+            if is_valid:
+                return p
+        return None
 
     def get_hint(self):
         clue, player = generate_hint(
