@@ -1,6 +1,6 @@
 import re
 import time
-from scraper import find_player_local, find_player_candidates, load_players, scrape_and_cache
+from scraper import find_player_local, find_player_candidates, load_players, look_up_player, LookupUnavailable
 from prompt_generator import validate_player_against_constraint, generate_hint
 from constraint_checker import validate_constraint
 from constraint_verdicts import get_verdict, store_verdict
@@ -103,7 +103,7 @@ class Game:
                     return candidates[0], "confirm"
                 if len(candidates) > 1:
                     return candidates, "choose"
-                # Not in local DB either — return corrected name for ESPN lookup
+                # Not in local DB either — return corrected name for an online lookup
                 return corrected, False
 
         return None, False
@@ -149,14 +149,13 @@ class Game:
             if status is True:
                 player_data = result
             else:
-                # Not in local DB — try ESPN scrape with corrected name if available
-                espn_name = result if isinstance(result, str) else cricketer_name
-                print(f"  Looking up {espn_name} on ESPNcricinfo...")
-                player_data = scrape_and_cache(espn_name, self.game_format)
-                if player_data:
-                    self.players_db = load_players()
-                else:
-                    return False, f"{cricketer_name} not found in database or on ESPNcricinfo. Check the spelling and try again.", None
+                # Not in the database: look them up online.
+                lookup_name = result if isinstance(result, str) else cricketer_name
+                player_data, exact, problem = self.look_up(lookup_name)
+                if problem:
+                    return False, problem, None
+                if not exact:
+                    return None, None, ("confirm", player_data)
 
         # Check duplicate with resolved name
         for picked in self.all_picked:
@@ -164,14 +163,14 @@ class Game:
                 return False, f"{player_data['name']} has already been picked.", None
 
         if not self._has_played_format(player_data):
-            return False, f"{player_data['name']} hasn't played any {self.game_format} matches.", None
+            return False, self._format_problem(player_data), None
 
         result = validate_constraint(player_data, self.constraint, self.game_format)
         if result is not None:
             is_valid, reason = result
         else:
             # LLM fallback — consult the persistent verdict cache first so the
-            # same player always gets the same ruling (incl. ESPN newcomers).
+            # same player always gets the same ruling (incl. looked-up newcomers).
             cached = get_verdict(self.constraint, self.game_format, player_data["name"])
             if cached is not None:
                 is_valid, reason = cached
@@ -190,6 +189,26 @@ class Game:
         self.all_picked.append(player_data)
         self.advance_turn()
         return True, f"{player_data['name']} added to {prev_player}'s team!", None
+
+    def look_up(self, name):
+        """Online lookup. Returns (player, exact, problem); problem is a message
+        for the user when there is no usable player."""
+        try:
+            player, exact = look_up_player(name, self.game_format)
+        except LookupUnavailable:
+            return None, False, ("Player search is busy right now, so I couldn't check "
+                                 f"{name}. Try again in a minute or pick someone else.")
+        if not player:
+            return None, False, f"I couldn't find a cricketer called {name}. Check the spelling and try again."
+        if not self._has_played_format(player):
+            return None, False, self._format_problem(player)
+        self.players_db = load_players()
+        return player, exact, None
+
+    def _format_problem(self, player):
+        if self.game_format in player.get("no_stats_for", []):
+            return f"I don't have {self.game_format} stats for {player['name']}. Pick someone else."
+        return f"{player['name']} hasn't played any {self.game_format} matches."
 
     def _has_played_format(self, player):
         return (player.get("formats", {}).get(self.game_format, {}).get("matches") or 0) > 0

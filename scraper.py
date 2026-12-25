@@ -5,7 +5,9 @@ import os
 import re
 import threading
 from difflib import SequenceMatcher
-from urllib.parse import unquote
+
+import wiki_players
+from wiki_players import LookupUnavailable
 
 # Curated seed dataset — tracked in git, only changed by curation scripts.
 DATA_PATH = os.path.join(os.path.dirname(__file__), "data", "players.json")
@@ -147,7 +149,7 @@ NICKNAMES = {
     "pup": "Michael Clarke",
     "gaz": "Nathan Lyon",
     "binga": "Brett Lee",
-    "huss": "Mike Hussey", "hussey": "Mike Hussey", "mr cricket": "Mike Hussey",
+    "huss": "Michael Hussey", "hussey": "Michael Hussey", "mr cricket": "Michael Hussey",
     "dizzy": "Jason Gillespie",
     "pigeon": "Glenn McGrath",
     "haydos": "Matthew Hayden", "hayden": "Matthew Hayden",
@@ -473,112 +475,6 @@ def _infer_country_from_opponents(player_id):
     return "Unknown"
 
 
-_DDG_HEADERS = {"User-Agent": "Mozilla/5.0 (compatible)"}
-
-
-def _search_cricbuzz(name):
-    """Find Cricbuzz profile URL for a player via DuckDuckGo search."""
-    try:
-        r = requests.get("https://html.duckduckgo.com/html/",
-                         params={"q": f"cricbuzz {name} profile cricket"},
-                         headers=_DDG_HEADERS, timeout=10)
-        if r.status_code != 200:
-            return None
-    except requests.RequestException:
-        return None
-
-    soup = BeautifulSoup(r.text, "html.parser")
-    name_parts = name.lower().split()
-    last_name = name_parts[-1] if name_parts else ""
-    for a in soup.find_all("a", class_="result__a"):
-        href = a.get("href", "")
-        text = a.get_text(strip=True).lower()
-        if "cricbuzz" not in href or last_name not in text:
-            continue
-        m = re.search(r"uddg=([^&]+)", href)
-        if not m:
-            continue
-        url = unquote(m.group(1))
-        pm = re.search(r"/profiles/(\d+)/([^/?]+)", url)
-        if pm:
-            return url
-    return None
-
-
-_CB_FMT_MAP = {"Test": "Test", "ODI": "ODI", "T20": "T20I", "IPL": "IPL"}
-
-
-def _fetch_cricbuzz_stats(url):
-    """Scrape batting and bowling career stats from a Cricbuzz profile page."""
-    try:
-        r = requests.get(url, headers=HEADERS, timeout=10)
-        if r.status_code != 200:
-            return None
-    except requests.RequestException:
-        return None
-
-    soup = BeautifulSoup(r.text, "html.parser")
-    tables = soup.find_all("table")
-    if len(tables) < 3:
-        return None
-
-    formats = {}
-    for t_idx, stat_type in [(1, "batting"), (2, "bowling")]:
-        if t_idx >= len(tables):
-            continue
-        rows = tables[t_idx].find_all("tr")
-        if not rows:
-            continue
-        header_cells = [c.get_text(strip=True) for c in rows[0].find_all(["th", "td"])]
-        col_to_fmt = {}
-        for ci, h in enumerate(header_cells):
-            fmt = _CB_FMT_MAP.get(h)
-            if fmt:
-                col_to_fmt[ci] = fmt
-
-        for row in rows[1:]:
-            cells = [c.get_text(strip=True) for c in row.find_all(["th", "td"])]
-            if not cells:
-                continue
-            stat_name = cells[0]
-            for ci, fmt in col_to_fmt.items():
-                if ci < len(cells):
-                    formats.setdefault(fmt, {}).setdefault(stat_type, {})[stat_name] = cells[ci]
-
-    return formats if formats else None
-
-
-def _cricbuzz_to_format_block(cb_stats):
-    """Convert Cricbuzz scraped stats to our internal format blocks."""
-    result = {}
-    for fmt, data in cb_stats.items():
-        bat = data.get("batting", {})
-        bowl = data.get("bowling", {})
-        block = {
-            "matches": _to_int(bat.get("Matches") or bowl.get("Matches", "0")),
-            "runs": _to_int(bat.get("Runs", "0")),
-            "bat_avg": _to_float(bat.get("Average", "0")),
-            "hundreds": _to_int(bat.get("100s", "0")),
-            "highest_score": bat.get("Highest", "0"),
-            "wickets": _to_int(bowl.get("Wickets", "0")),
-            "bowl_avg": _to_float(bowl.get("Avg", "0")),
-            "best_bowling": bowl.get("BBI", "-"),
-            "five_wickets": _to_int(bowl.get("5w", "0")),
-            "catches": _to_int(bat.get("Ct", "0")),
-            "stumpings": _to_int(bat.get("St", "0")),
-            "innings_bat": _to_int(bat.get("Innings", "0")),
-            "fifties": _to_int(bat.get("50s", "0")),
-            "not_outs": _to_int(bat.get("Not Out", "0")),
-            "balls_faced": _to_int(bat.get("Balls", "0")),
-            "bat_sr": _to_float(bat.get("SR", "0")),
-            "innings_bowl": _to_int(bowl.get("Innings", "0")),
-            "balls_bowled": _to_int(bowl.get("Balls", "0")),
-            "economy": _to_float(bowl.get("Eco", "0")),
-        }
-        result[fmt] = block
-    return result
-
-
 def _fetch_player_metadata_espn(player_id, search_full_name=None, search_country=None):
     url = f"https://site.web.api.espn.com/apis/common/v3/sports/cricket/cricinfo/athletes/{player_id}"
     try:
@@ -863,64 +759,16 @@ def fetch_player_profile_espn(player_id, search_full_name=None, search_country=N
     if not metadata:
         return None
 
-    player_name = metadata["name"] or search_full_name or ""
-
-    # Primary stats source: Cricbuzz (statsguru is blocked since ~2026)
-    allround = None
-    cb_url = _search_cricbuzz(player_name)
-    if cb_url:
-        cb_raw = _fetch_cricbuzz_stats(cb_url)
-        if cb_raw:
-            allround = _cricbuzz_to_format_block(cb_raw)
-            # Merge IPL stats into a combined T20 block for simulation
-            if "T20I" in allround and "IPL" in allround:
-                t20i = allround["T20I"]
-                ipl = allround["IPL"]
-                allround["T20"] = {
-                    "matches": t20i["matches"] + ipl["matches"],
-                    "innings_bat": t20i["innings_bat"] + ipl["innings_bat"],
-                    "not_outs": t20i["not_outs"] + ipl["not_outs"],
-                    "runs": t20i["runs"] + ipl["runs"],
-                    "balls_faced": t20i["balls_faced"] + ipl["balls_faced"],
-                    "bat_avg": round((t20i["runs"] + ipl["runs"]) /
-                                    max(t20i["innings_bat"] + ipl["innings_bat"] -
-                                        t20i["not_outs"] - ipl["not_outs"], 1), 2),
-                    "bat_sr": round((t20i["runs"] + ipl["runs"]) * 100 /
-                                   max(t20i["balls_faced"] + ipl["balls_faced"], 1), 2),
-                    "hundreds": t20i["hundreds"] + ipl["hundreds"],
-                    "fifties": t20i["fifties"] + ipl["fifties"],
-                    "highest_score": t20i["highest_score"],
-                    "wickets": t20i["wickets"] + ipl["wickets"],
-                    "bowl_avg": round((t20i.get("economy", 0) * t20i["balls_bowled"] / 6 +
-                                      ipl.get("economy", 0) * ipl["balls_bowled"] / 6) /
-                                     max(t20i["wickets"] + ipl["wickets"], 1), 2)
-                                if (t20i["wickets"] + ipl["wickets"]) else 0.0,
-                    "economy": round((t20i.get("economy", 0) * t20i["balls_bowled"] +
-                                      ipl.get("economy", 0) * ipl["balls_bowled"]) /
-                                     max(t20i["balls_bowled"] + ipl["balls_bowled"], 1), 2)
-                                if (t20i["balls_bowled"] + ipl["balls_bowled"]) else 0.0,
-                    "balls_bowled": t20i["balls_bowled"] + ipl["balls_bowled"],
-                    "innings_bowl": t20i["innings_bowl"] + ipl["innings_bowl"],
-                    "five_wickets": t20i["five_wickets"] + ipl["five_wickets"],
-                    "best_bowling": t20i["best_bowling"],
-                    "catches": t20i["catches"] + ipl["catches"],
-                    "stumpings": t20i["stumpings"] + ipl["stumpings"],
-                }
-            # Remove IPL-only block (engine uses Test/ODI/T20I/T20)
-            allround.pop("IPL", None)
-
-    # Fallback: try statsguru (may still work intermittently)
-    if not allround:
-        allround = _fetch_statsguru_allround(player_id)
-        if allround:
-            batting_extra = _fetch_statsguru_batting(player_id)
-            bowling_extra = _fetch_statsguru_bowling(player_id)
-            for fmt, stats in allround.items():
-                stats.update(batting_extra.get(fmt, {}))
-                stats.setdefault("innings_bat", 0)
-                stats.setdefault("fifties", 0)
-                stats.update(bowling_extra.get(fmt, {}))
-                stats.setdefault("innings_bowl", 0)
+    allround = _fetch_statsguru_allround(player_id)
+    if allround:
+        batting_extra = _fetch_statsguru_batting(player_id)
+        bowling_extra = _fetch_statsguru_bowling(player_id)
+        for fmt, stats in allround.items():
+            stats.update(batting_extra.get(fmt, {}))
+            stats.setdefault("innings_bat", 0)
+            stats.setdefault("fifties", 0)
+            stats.update(bowling_extra.get(fmt, {}))
+            stats.setdefault("innings_bowl", 0)
 
     if not allround:
         return None
@@ -999,64 +847,84 @@ def _update_metadata(existing, profile):
     return changed
 
 
-def scrape_and_cache(name, game_format):
-    players = load_players()
+def _already_known(found, players):
+    """The record we already hold for a looked-up player, if any."""
+    names = {" ".join(wiki_players.tokens(n)) for n in (found["name"], found["_full_name"]) if n}
+    for p in players:
+        if p.get("wiki_title") == found["_title"]:
+            return p
+    for p in players:
+        # A record with another title is a namesake, not the same person.
+        if not p.get("wiki_title") and " ".join(wiki_players.tokens(p["name"])) in names:
+            return p
+    return None
 
-    # Check by name first
-    existing = _find_player_local_strict(name, players)
-    if existing and game_format in existing.get("formats", {}) and not _is_metadata_partial(existing):
-        return existing
 
-    player_id, full_name, search_country = search_player_espn(name)
-    if not player_id:
-        # ESPN occasionally hiccups on the first try — one retry before giving
-        # up, so a transient failure doesn't read as "player doesn't exist".
-        player_id, full_name, search_country = search_player_espn(name)
-    if not player_id:
-        return None
-
-    # Also check by ESPN ID to prevent duplicates
-    id_match = _find_by_espn_id(player_id, players)
-    if id_match and not existing:
-        existing = id_match
-    if existing and game_format in existing.get("formats", {}) and not _is_metadata_partial(existing):
-        return existing
-
-    profile = fetch_player_profile_espn(player_id, search_full_name=full_name or name, search_country=search_country)
-    if not profile:
-        profile = fetch_player_profile_espn(player_id, search_full_name=full_name or name, search_country=search_country)
-    if not profile:
-        return None
-
-    if game_format not in profile.get("formats", {}):
-        return None
-
-    profile["espn_id"] = player_id
-    from_api = profile.pop("_from_api", False)
-    is_partial = not from_api
-
-    if existing:
-        _update_metadata(existing, profile)
-        if from_api and existing.get("partial_metadata"):
-            del existing["partial_metadata"]
-        elif is_partial and not existing.get("partial_metadata"):
-            existing["partial_metadata"] = True
-        _upsert_live(existing)
-        return existing
-
-    new_player = {
-        "espn_id": player_id,
-        "name": profile["name"],
-        "country": profile["country"],
-        "role": profile["role"],
-        "bat_hand": profile["bat_hand"],
-        "bowl_style": profile["bowl_style"],
-        "formats": profile["formats"],
+def to_record(found):
+    """Database record for a player returned by wiki_players."""
+    record = {
+        "name": found["name"],
+        "country": found["country"],
+        "role": found["role"] or _determine_role(found["formats"], found["bowl_style"]),
+        "bat_hand": found["bat_hand"],
+        "bowl_style": found["bowl_style"],
+        "formats": found["formats"],
+        "wiki_title": found["_title"],
     }
-    if is_partial:
-        new_player["partial_metadata"] = True
-    _upsert_live(new_player)
-    return new_player
+    if found.get("espn_id"):
+        record["espn_id"] = found["espn_id"]
+    if found["_unlisted"]:
+        # Played, but the source has no figures. Lets the game say so rather
+        # than claim they never played the format.
+        record["no_stats_for"] = found["_unlisted"]
+    return record
+
+
+def look_up_player(name, game_format):
+    """Find a player who isn't in the database and save them.
+
+    Returns (player, exact). exact is False when the name typed was only close,
+    so the caller should check with the user. player is None if there is no such
+    cricketer. Raises LookupUnavailable if the source can't be reached."""
+    try:
+        found, score = wiki_players.find_player(name, game_format)
+    except LookupUnavailable as e:
+        print(f"  Player lookup unavailable for {name!r}: {e}", flush=True)
+        raise
+    if not found:
+        return None, False
+    exact = score >= wiki_players.EXACT
+
+    players = load_players()
+    existing = _already_known(found, players)
+    if existing:
+        missing = {f: b for f, b in found["formats"].items()
+                   if f not in existing.get("formats", {})}
+        no_stats = [f for f in found["_unlisted"] if f not in existing.get("formats", {})]
+        if missing or no_stats != existing.get("no_stats_for", []):
+            existing.setdefault("formats", {}).update(missing)
+            existing.setdefault("wiki_title", found["_title"])
+            existing["no_stats_for"] = no_stats
+            _upsert_live(existing)
+        return existing, exact
+
+    record = to_record(found)
+    if any(p["name"].lower() == record["name"].lower() for p in players):
+        record["name"] = found["_title"]   # 'Steve Smith (cricketer, born 1961)'
+    _upsert_live(record)
+    return record, exact
+
+
+def scrape_and_cache(name, game_format):
+    """Player record with stats in this format, or None. Used by scripts."""
+    existing = _find_player_local_strict(name, load_players())
+    if existing and game_format in existing.get("formats", {}):
+        return existing
+    try:
+        player, _ = look_up_player(name, game_format)
+    except LookupUnavailable:
+        return None
+    return player if player and game_format in player["formats"] else None
 
 
 def _to_int(val):

@@ -616,13 +616,13 @@ async function handleDraftInput(text) {
         };
 
         const noBtn = document.createElement("button");
-        noBtn.textContent = "No, search ESPN";
+        noBtn.textContent = "No, search online";
         noBtn.onclick = async () => {
             disableAllButtons();
             userMsg("No", numPlayers > 1 ? currentTurnIndex : undefined);
             showTyping();
             setInputEnabled(false);
-            const data2 = await api("/api/pick", { game_id: gameId, cricketer: text, force_espn: true });
+            const data2 = await api("/api/pick", { game_id: gameId, cricketer: text, force_lookup: true });
             hideTyping();
             if (data2.status === "confirm") {
                 const div2 = botMsg(data2.message);
@@ -689,7 +689,7 @@ async function handleDraftInput(text) {
             userMsg("None of these", numPlayers > 1 ? currentTurnIndex : undefined);
             showTyping();
             setInputEnabled(false);
-            const data2 = await api("/api/pick", { game_id: gameId, cricketer: text, force_espn: true });
+            const data2 = await api("/api/pick", { game_id: gameId, cricketer: text, force_lookup: true });
             hideTyping();
             if (data2.status === "picked") {
                 handlePickSuccess(data2);

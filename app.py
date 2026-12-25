@@ -268,22 +268,19 @@ def make_pick():
     if not cricketer:
         return jsonify({"status": "rejected", "message": "Type a cricketer's name to pick them."})
 
-    force_espn = data.get("force_espn", False)
-    if force_espn:
-        from scraper import scrape_and_cache
-        player_data = scrape_and_cache(cricketer, game.game_format)
-        if player_data:
-            game.players_db = __import__('scraper').load_players()
-            for picked in game.all_picked:
-                if picked["name"].lower() == player_data["name"].lower():
-                    return jsonify({"status": "rejected", "message": f"{player_data['name']} has already been picked."})
-            return jsonify({
-                "status": "confirm",
-                "message": f"Found: <b>{player_data['name']}</b> ({player_data.get('country', '?')}, {player_data.get('role', '?')}). Add to team?",
-                "candidate": player_data["name"],
-            })
-        else:
-            return jsonify({"status": "rejected", "message": f"Could not find {cricketer} on ESPNcricinfo."})
+    force_lookup = data.get("force_lookup", False)
+    if force_lookup:
+        player_data, _, problem = game.look_up(cricketer)
+        if problem:
+            return jsonify({"status": "rejected", "message": problem})
+        for picked in game.all_picked:
+            if picked["name"].lower() == player_data["name"].lower():
+                return jsonify({"status": "rejected", "message": f"{player_data['name']} has already been picked."})
+        return jsonify({
+            "status": "confirm",
+            "message": f"Found: <b>{player_data['name']}</b> ({player_data.get('country', '?')}, {player_data.get('role', '?')}). Add to team?",
+            "candidate": player_data["name"],
+        })
 
     success, message, action = game.make_pick(cricketer)
 
