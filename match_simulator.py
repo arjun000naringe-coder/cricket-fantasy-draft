@@ -1,7 +1,7 @@
 import random
-from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from llm_client import chat, HEAVY_MODEL
+import commentary
 import cricket_engine_v2 as engine  # rehashed engine: regression, over-budget, coupling
 
 SIM_MODEL = "gemma4:31b"
@@ -422,98 +422,13 @@ def _phase_snapshots(inn, fmt, target=None):
     return phases
 
 
-def _lo_overs(inn):
-    return engine.overs_notation(inn.get("balls", int(round(inn["overs"] * 6))))
-
-
-def _lo_segment_facts(m):
-    """Per-innings narration segments (one per innings, not per phase).
-    Also computes and caches the phase snapshots for reveal beats."""
-    inn1, inn2 = m["innings"][0], m["innings"][1]
-    fmt = m["format"]
-    if "phases" not in inn1:
-        inn1["phases"] = _phase_snapshots(inn1, fmt)
-    if "phases" not in inn2:
-        inn2["phases"] = _phase_snapshots(inn2, fmt, target=inn1["total"] + 1)
-
-    segs = []
-    for ii, inn in enumerate(m["innings"]):
-        lines = [f"{inn['batting_team']} scored {inn['total']}/{inn['wickets']} "
-                 f"in {_lo_overs(inn)} overs"]
-        for b in inn["batting"]:
-            if b["runs"] >= 30 or b["balls"] >= 25:
-                out_text = f" ({b['out']})" if b["out"] else " (not out)"
-                lines.append(f"  {b['name']}: {b['runs']} off {b['balls']} balls{out_text}")
-        lines.append("")
-        lines.append("Wickets:")
-        for ph in inn["phases"]:
-            for f in ph["falls"]:
-                lines.append(f"  {f['text']} — {f['at']} in over {f['over']}")
-        lines.append("")
-        lines.append("Bowling:")
-        for b in inn["bowling"]:
-            if b["wickets"] > 0 or b["overs"] != "0":
-                lines.append(f"  {b['name']}: {b['wickets']}/{b['runs']} in {b['overs']} overs")
-        if ii == 0:
-            lines.append(f"\nTARGET: {_innings_break_line(m)}")
-        if ii == 1:
-            lines.append(f"\nRESULT: {_match_summary_text(m)}")
-        label = f"{'First' if ii == 0 else 'Second'} innings — {inn['batting_team']}"
-        segs.append({"label": label, "facts": "\n".join(lines)})
-    return segs
-
-
-def _test_segment_facts(m):
-    out = []
-    for c in engine.test_day_cards(m):
-        lines = []
-        if c["day"] == 1:
-            lines.append(f"TOSS: {m['toss']}")
-        lines.append("At stumps: " + "; ".join(c["stumps"]))
-        if c["top_bat"]:
-            lines.append("Top batting today: " + ", ".join(f"{n} {r}" for n, r in c["top_bat"]))
-        if c["top_bowl"]:
-            lines.append("Top bowling today: " + ", ".join(f"{n} {w} wkts" for n, w in c["top_bowl"]))
-        if c["is_last"]:
-            lines.append("")
-            lines.append(_match_summary_text(m))
-        out.append({"label": f"Day {c['day']}", "facts": "\n".join(lines)})
-    return out
-
-
-def _segment_facts(m):
-    return _test_segment_facts(m) if m["format"] == "Test" else _lo_segment_facts(m)
-
-
-def _narrate_segment(label, facts, venue, pitch_desc, game_format):
-    prompt = f"""You are a cricket commentator narrating {label} of a {game_format} match at {venue}.
-The pitch: {pitch_desc}.
-
-These are the CONFIRMED facts — every score, name, and dismissal is final:
-{facts}
-
-Write 3-4 sentences of match commentary grounded in these facts. Reference the actual scores and name players — who scored what, who took wickets, key dismissals. Build the story arc — was it dominance, a fightback, a collapse? Write as a highlights narrator. No markdown, no headings, no bullet points. Keep it under 120 words."""
-    try:
-        return chat(messages=[{"role": "user", "content": prompt}],
-                    system=SYSTEM_PROMPT, max_tokens=200, model=SIM_MODEL).strip()
-    except Exception:
-        return ""
-
-
-def _narrate_jobs(jobs, max_workers=6):
-    """jobs: list of (key, label, facts, venue, pitch_desc, fmt). Returns {key: text}."""
-    out = {}
-    if not jobs:
-        return out
-    with ThreadPoolExecutor(max_workers=max_workers) as ex:
-        futs = {ex.submit(_narrate_segment, j[1], j[2], j[3], j[4], j[5]): j[0] for j in jobs}
-        for fut in as_completed(futs):
-            key = futs[fut]
-            try:
-                out[key] = fut.result()
-            except Exception:
-                out[key] = ""
-    return out
+def _prepare_segments(m, team1, team2, team1_name, team2_name):
+    if m["format"] != "Test":
+        inn1, inn2 = m["innings"]
+        inn1["phases"] = _phase_snapshots(inn1, m["format"])
+        inn2["phases"] = _phase_snapshots(inn2, m["format"], target=inn1["total"] + 1)
+    return commentary.build_segments(m, {team1_name: team1, team2_name: team2},
+                                     _partial_innings_card)
 
 
 def _serialize_innings(innings_list):
@@ -628,7 +543,7 @@ def _build_day_snapshots(m):
                 if not st["done"] and st["idx"] not in shown_innings:
                     partials.append(_partial_innings_card(innings[st["idx"]], st))
 
-        situation = _compute_situation(stumps, innings, c["is_last"], m)
+        situation = commentary.day_situation(c, m)
         snapshots.append({
             "stumps": stumps,
             "show_innings": sorted(show_tables),
@@ -638,71 +553,13 @@ def _build_day_snapshots(m):
     return snapshots
 
 
-def _compute_situation(stumps, innings, is_last, m):
-    """Derive a human-readable match situation from stumps scores."""
-    import re
-
-    def parse_score(s):
-        pat = re.match(r"(.+?)\s+(\d+)/(\d+)", s)
-        if pat:
-            return pat.group(1).strip(), int(pat.group(2)), int(pat.group(3)), False
-        pat = re.match(r"(.+?)\s+(\d+)\s+all out", s)
-        if pat:
-            return pat.group(1).strip(), int(pat.group(2)), 10, True
-        pat = re.match(r"(.+?)\s+(\d+)/(\d+)\s+\(declared\)", s)
-        if pat:
-            return pat.group(1).strip(), int(pat.group(2)), int(pat.group(3)), True
-        return None, 0, 0, False
-
-    if is_last and m.get("winner"):
-        return ""
-
-    scores = [parse_score(s) for s in stumps]
-    scores = [s for s in scores if s[0] is not None]
-
-    if len(scores) == 1:
-        return f"{scores[0][0]} {scores[0][1]}/{scores[0][2]} at stumps"
-
-    if len(scores) == 2:
-        t1, r1 = scores[0][0], scores[0][1]
-        t2, r2, w2 = scores[1][0], scores[1][1], scores[1][2]
-        diff = r1 - r2
-        if diff > 0:
-            return f"{t2} trails by {diff} runs with {10 - w2} wickets remaining"
-        elif diff < 0:
-            return f"{t2} leads by {-diff} runs with {10 - w2} wickets remaining"
-        else:
-            return f"Scores level — {t2} {10 - w2} wickets in hand"
-
-    if len(scores) == 3:
-        t1_r, t2_r = scores[0][1], scores[1][1]
-        t3, r3, w3 = scores[2][0], scores[2][1], scores[2][2]
-        lead = t1_r - t2_r + r3
-        return f"{t3} leads by {lead} runs with {10 - w3} wickets remaining"
-
-    if len(scores) == 4:
-        t1_r, t2_r = scores[0][1], scores[1][1]
-        t3_r = scores[2][1]
-        t4, r4, w4 = scores[3][0], scores[3][1], scores[3][2]
-        target = t1_r - t2_r + t3_r + 1
-        needed = target - r4
-        if needed > 0:
-            return f"{t4} needs {needed} more runs to win with {10 - w4} wickets remaining"
-        else:
-            return ""
-
-    return ""
-
-
-def _assemble_match(m, venue, match_number, segment_facts, narrations, key_prefix=None):
+def _assemble_match(m, venue, match_number, segment_facts, narrations, match_index):
     is_test = m.get("format") == "Test"
     day_snapshots = _build_day_snapshots(m) if is_test else []
 
     segs = []
     for si, seg in enumerate(segment_facts):
-        key = (key_prefix, si) if key_prefix is not None else si
-        narrative = narrations.get(key, "")
-        seg_data = {"label": seg["label"], "narrative": _clean_for_web(narrative) if narrative else ""}
+        seg_data = {"label": seg["label"], "narrative": narrations[(match_index, si)]}
         if is_test and si < len(day_snapshots):
             seg_data["snapshot"] = day_snapshots[si]
         segs.append(seg_data)
@@ -730,10 +587,9 @@ def _assemble_match(m, venue, match_number, segment_facts, narrations, key_prefi
                     "over_end": ph["over_end"], "falls": ph["falls"],
                     "equation": ph.get("equation"),
                 })
-            key = (key_prefix, ii) if key_prefix is not None else ii
-            narr_text = _clean_for_web(narrations.get(key, "") or "")
             reveal.append({"t": "narrative", "innings": ii,
-                           "team": inn["batting_team"], "narrative": narr_text})
+                           "team": inn["batting_team"],
+                           "narrative": narrations[(match_index, ii)]})
             reveal.append({"t": "card", "innings": ii})
             if ii == 0:
                 reveal.append({"t": "break"})
@@ -758,24 +614,6 @@ def _assemble_match(m, venue, match_number, segment_facts, narrations, key_prefi
     }
 
 
-def _simulate_limited_overs_web(team1, team2, team1_name, team2_name, venue, game_format, match_number=None):
-    m = engine.simulate_limited_overs(team1, team2, team1_name, team2_name, venue, game_format)
-    facts = _segment_facts(m)
-    jobs = [(si, s["label"], s["facts"], venue, m["pitch"]["desc"], game_format)
-            for si, s in enumerate(facts)]
-    narr = _narrate_jobs(jobs)
-    return _assemble_match(m, venue, match_number, facts, narr)
-
-
-def _simulate_test_web(team1, team2, team1_name, team2_name, venue, match_number=None):
-    m = engine.simulate_test(team1, team2, team1_name, team2_name, venue)
-    facts = _segment_facts(m)
-    jobs = [(si, s["label"], s["facts"], venue, m["pitch"]["desc"], "Test")
-            for si, s in enumerate(facts)]
-    narr = _narrate_jobs(jobs)
-    return _assemble_match(m, venue, match_number, facts, narr)
-
-
 def simulate_series_web(team1, team2, team1_name, team2_name, venue_country, game_format, num_matches):
     # 1) Run the authoritative engine for every match (instant, in code).
     eng_matches = []      # (match_struct, venue, match_number)
@@ -787,22 +625,19 @@ def simulate_series_web(team1, team2, team1_name, team2_name, venue_country, gam
         else:
             m = engine.simulate_limited_overs(team1, team2, team1_name, team2_name, venue, game_format)
         eng_matches.append((m, venue, i if num_matches > 1 else None))
-        facts_all.append(_segment_facts(m))
+        facts_all.append(_prepare_segments(m, team1, team2, team1_name, team2_name))
 
     # 2) Narrate every segment across every match in one parallel pass —
     #    facts are fixed by the engine, so there is no sequential dependency.
-    jobs = []
-    for mi, (m, venue, _) in enumerate(eng_matches):
-        for si, seg in enumerate(facts_all[mi]):
-            jobs.append(((mi, si), seg["label"], seg["facts"], venue, m["pitch"]["desc"], game_format))
-    narrations = _narrate_jobs(jobs)
+    narrations = commentary.narrate(
+        [(facts_all[mi], m, venue) for mi, (m, venue, _) in enumerate(eng_matches)])
 
     # 3) Assemble each match, tracking the running series score.
     matches = []
     wins = {team1_name: 0, team2_name: 0}
     draws = 0
     for mi, (m, venue, num) in enumerate(eng_matches):
-        assembled = _assemble_match(m, venue, num, facts_all[mi], narrations, key_prefix=mi)
+        assembled = _assemble_match(m, venue, num, facts_all[mi], narrations, match_index=mi)
         w = m.get("winner")
         if w in wins:
             wins[w] += 1
@@ -858,10 +693,13 @@ def _build_series_summary(agg, team1_name, team2_name, game_format, num_matches)
     prompt = f"""Write a 2-3 sentence summary of a {num_matches}-match {game_format} series between {team1_name} and {team2_name}.
 Confirmed outcome — do not contradict: {header}. {pos_line}
 Match wins — {team1_name}: {agg['wins'].get(team1_name, 0)}, {team2_name}: {agg['wins'].get(team2_name, 0)}, draws: {agg['draws']}.
+Sound like a friend who watched it all: specific, a little cheeky, no stock commentary phrases
+(avoid: dominant, clinical, masterclass, thrilling, relentless). Use only the numbers above.
 No markdown, no headings. Return ONLY the prose summary."""
     try:
         prose = chat(messages=[{"role": "user", "content": prompt}],
-                     system=SYSTEM_PROMPT, max_tokens=220, model=SIM_MODEL).strip()
+                     system=commentary.SYSTEM, max_tokens=220, model=SIM_MODEL,
+                     timeout=20, strict=True).strip()
     except Exception:
         prose = ""
     return _clean_for_web("\n".join(x for x in [header, pos_line, prose] if x))
@@ -877,6 +715,6 @@ def simulate_series(team1, team2, team1_name, team2_name, venue_country, game_fo
         label = f"Match {m['match_number']}" if m.get("match_number") else "Match"
         print(f"\n{'─' * 50}\n  {label} — {m['venue']}\n{'─' * 50}")
         for seg in m["segments"]:
-            print(f"\n  [{seg['label']}]\n{seg['text']}")
+            print(f"\n  [{seg['label']}]\n{seg['narrative']}")
         print(f"\n  {m['match_summary']}")
     return result
