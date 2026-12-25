@@ -17,4 +17,5 @@ evals/output/
 data/backups/
 data/constraint_verdicts.json
 data/players_live.json
+data/votes.json
 venv/

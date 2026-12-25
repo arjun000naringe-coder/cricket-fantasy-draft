@@ -1,6 +1,7 @@
 import json
 import os
 import re
+import threading
 import time
 import uuid
 from collections import OrderedDict, defaultdict, deque
@@ -19,6 +20,7 @@ games = OrderedDict()
 MAX_GAMES = 300
 
 VOTES_FILE = os.path.join(os.path.dirname(__file__), "data", "votes.json")
+_votes_lock = threading.Lock()
 
 
 def _load_votes():
@@ -29,10 +31,13 @@ def _load_votes():
 
 
 def _save_vote(vote):
-    all_votes = _load_votes()
-    all_votes.append(vote)
-    with open(VOTES_FILE, "w") as f:
-        json.dump(all_votes, f, indent=2)
+    with _votes_lock:
+        all_votes = _load_votes()
+        all_votes.append(vote)
+        tmp = VOTES_FILE + ".tmp"
+        with open(tmp, "w") as f:
+            json.dump(all_votes, f, indent=2)
+        os.replace(tmp, VOTES_FILE)
 
 ROLE_ORDER = {"Batsman": 0, "Wicket-keeper": 1, "All-rounder": 2, "Bowler": 3}
 
