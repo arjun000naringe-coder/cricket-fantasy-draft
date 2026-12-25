@@ -99,11 +99,48 @@ function queueTyped(text, cls, speed = 18) {
     return typeQueue;
 }
 
-function showTyping() {
+// Always resolves: a dropped connection, a timeout page or a server error comes
+// back as { error } so no screen is left waiting forever.
+async function api(path, body) {
+    try {
+        const resp = await fetch(path, body === undefined ? undefined : {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body),
+        });
+        return await resp.json();
+    } catch (e) {
+        return { error: "Something went wrong reaching the server." };
+    }
+}
+
+function offerRetry(message, retry) {
+    const div = botMsg(message);
+    const opts = document.createElement("div");
+    opts.className = "setup-options";
+    const btn = document.createElement("button");
+    btn.textContent = "Try again";
+    btn.onclick = () => { disableAllButtons(); retry(); };
+    opts.appendChild(btn);
+    div.appendChild(opts);
+}
+
+function showRejection(data) {
+    const rejDiv = document.createElement("div");
+    rejDiv.className = "msg-rejected";
+    rejDiv.innerHTML = data.error
+        ? `${data.error} Try that again.`
+        : `<span class="badge badge-rejected">REJECTED</span> ${data.message}`;
+    messagesEl.appendChild(rejDiv);
+    scrollToBottom();
+    setInputEnabled(true);
+}
+
+function showTyping(label = "processing") {
     const div = document.createElement("div");
     div.className = "msg typing-indicator cursor-blink";
     div.id = "typing";
-    div.textContent = "processing";
+    div.textContent = label;
     messagesEl.appendChild(div);
     scrollToBottom();
 }
@@ -198,7 +235,15 @@ function showVoteButtons(playerName, pickedFor, pickNumber) {
 // --- Setup flow ---
 
 function startSetup() {
-    const div = botMsg("Cricket Fantasy Draft v1.0\n\nBuild your dream XI under a constraint — every pick counts.\n\nHow many players?");
+    botMsg("Draft a dream XI, then watch it play.");
+    const how = document.createElement("ol");
+    how.className = "how-it-works";
+    how.innerHTML =
+        "<li>You get <b>one rule</b> for the whole draft, like “left-handed batsmen only”.</li>" +
+        "<li>Take turns naming <b>real cricketers from any era</b> who fit it. Once someone is picked, they’re gone.</li>" +
+        "<li>When every team has 11, we <b>simulate the match</b> from their career stats, with commentary.</li>";
+    messagesEl.appendChild(how);
+    const div = botMsg("How many players? Two or more share this screen; on your own, you can take on our bot.");
     const opts = document.createElement("div");
     opts.className = "setup-options";
     [1, 2, 3, 4].forEach(n => {
@@ -229,13 +274,13 @@ function handleNumPlayers(n) {
         const opts = document.createElement("div");
         opts.className = "setup-options";
         const soloBtn = document.createElement("button");
-        soloBtn.textContent = "Draft solo";
+        soloBtn.textContent = "Draft solo (no match)";
         soloBtn.onclick = () => { disableAllButtons(); userMsg("Draft solo"); vsBot = false; askPlayerName(); };
-        opts.appendChild(soloBtn);
         const botBtn = document.createElement("button");
         botBtn.textContent = "Play vs Bot";
         botBtn.onclick = () => { disableAllButtons(); userMsg("Play vs Bot"); vsBot = true; askPlayerName(); };
         opts.appendChild(botBtn);
+        opts.appendChild(soloBtn);
         div.appendChild(opts);
         setInputEnabled(false);
     } else {
@@ -300,9 +345,9 @@ async function askSeriesVenue() {
     state = "ask_venue";
     setInputEnabled(false);
     showTyping();
-    const resp = await fetch("/api/venues");
-    const data = await resp.json();
+    const data = await api("/api/venues");
     hideTyping();
+    if (data.error) { offerRetry(data.error, askSeriesVenue); return; }
 
     const div = botMsg("Where should the series be played?\n\nThe pitch shapes who thrives — draft for the conditions.");
     const opts = document.createElement("div");
@@ -361,13 +406,9 @@ async function handleConstraintChoice(choice) {
     if (choice === "random") {
         userMsg("Random constraint");
         showTyping();
-        const resp = await fetch("/api/reroll_constraint", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ format: gameFormat }),
-        });
-        const data = await resp.json();
+        const data = await api("/api/reroll_constraint", { format: gameFormat });
         hideTyping();
+        if (data.error) { offerRetry(data.error, () => handleConstraintChoice("random")); return; }
         constraint = data.constraint;
         showConstraintConfirm(constraint);
     } else {
@@ -395,13 +436,9 @@ function showConstraintConfirm(c) {
         disableAllButtons();
         userMsg("Reroll");
         showTyping();
-        const resp = await fetch("/api/reroll_constraint", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ format: gameFormat }),
-        });
-        const data = await resp.json();
+        const data = await api("/api/reroll_constraint", { format: gameFormat });
         hideTyping();
+        if (data.error) { botMsg(data.error); showConstraintConfirm(c); return; }
         constraint = data.constraint;
         showConstraintConfirm(data.constraint);
     };
@@ -416,10 +453,7 @@ async function startDraft(c) {
     userMsg("Let's go");
     showTyping();
 
-    const resp = await fetch("/api/start", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+    const data = await api("/api/start", {
             player_names: playerNames,
             num_players: numPlayers,
             format: gameFormat,
@@ -427,10 +461,9 @@ async function startDraft(c) {
             constraint_choice: "custom",
             custom_constraint: constraint,
             vs_bot: vsBot,
-        }),
-    });
-    const data = await resp.json();
+        });
     hideTyping();
+    if (data.error) { offerRetry(data.error, () => startDraft(c)); return; }
 
     gameId = data.game_id;
     currentTurnPlayer = data.current_turn;
@@ -487,18 +520,12 @@ async function handlePickSuccess(data) {
 }
 
 async function doBotPick() {
-    showTyping();
-    const resp = await fetch("/api/bot_pick", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ game_id: gameId }),
-    });
-    const data = await resp.json();
+    showTyping("Cricket Geek is thinking");
+    const data = await api("/api/bot_pick", { game_id: gameId });
     hideTyping();
 
     if (data.status !== "picked") {
-        botMsg(data.message || "Bot couldn't find a valid pick.");
-        setInputEnabled(true);
+        offerRetry(data.error || "The Cricket Geek is stuck on this one.", doBotPick);
         return;
     }
 
@@ -538,14 +565,9 @@ async function handleDraftInput(text) {
         userMsg(text);
         showTyping();
         setInputEnabled(false);
-        const resp = await fetch("/api/hint", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ game_id: gameId }),
-        });
-        const data = await resp.json();
+        const data = await api("/api/hint", { game_id: gameId });
         hideTyping();
-        await botMsgTyped(data.hint);
+        await botMsgTyped(data.hint || data.error);
         setInputEnabled(true);
         return;
     }
@@ -571,12 +593,7 @@ async function handleDraftInput(text) {
         pendingConfirm = null;
     }
 
-    const resp = await fetch("/api/pick", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-    });
-    const data = await resp.json();
+    const data = await api("/api/pick", body);
     hideTyping();
 
     if (data.status === "picked") {
@@ -605,12 +622,7 @@ async function handleDraftInput(text) {
             userMsg("No", numPlayers > 1 ? currentTurnIndex : undefined);
             showTyping();
             setInputEnabled(false);
-            const resp2 = await fetch("/api/pick", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ game_id: gameId, cricketer: text, force_espn: true }),
-            });
-            const data2 = await resp2.json();
+            const data2 = await api("/api/pick", { game_id: gameId, cricketer: text, force_espn: true });
             hideTyping();
             if (data2.status === "confirm") {
                 const div2 = botMsg(data2.message);
@@ -677,12 +689,7 @@ async function handleDraftInput(text) {
             userMsg("None of these", numPlayers > 1 ? currentTurnIndex : undefined);
             showTyping();
             setInputEnabled(false);
-            const resp2 = await fetch("/api/pick", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ game_id: gameId, cricketer: text, force_espn: true }),
-            });
-            const data2 = await resp2.json();
+            const data2 = await api("/api/pick", { game_id: gameId, cricketer: text, force_espn: true });
             hideTyping();
             if (data2.status === "picked") {
                 handlePickSuccess(data2);
@@ -720,38 +727,23 @@ async function handleDraftInput(text) {
 
         div.appendChild(list);
 
-    } else if (data.status === "rejected") {
-        const rejDiv = document.createElement("div");
-        rejDiv.className = "msg-rejected";
-        rejDiv.innerHTML = `<span class="badge badge-rejected">REJECTED</span> ${data.message}`;
-        messagesEl.appendChild(rejDiv);
-        scrollToBottom();
-        setInputEnabled(true);
+    } else {
+        showRejection(data);
     }
 }
 
 async function confirmPick(originalText, confirmedName) {
-    const resp = await fetch("/api/pick", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+    const data = await api("/api/pick", {
             game_id: gameId,
             cricketer: originalText,
             confirmed_player: confirmedName,
-        }),
-    });
-    const data = await resp.json();
+        });
     hideTyping();
 
     if (data.status === "picked") {
         await handlePickSuccess(data);
     } else {
-        const rejDiv = document.createElement("div");
-        rejDiv.className = "msg-rejected";
-        rejDiv.innerHTML = `<span class="badge badge-rejected">REJECTED</span> ${data.message}`;
-        messagesEl.appendChild(rejDiv);
-        scrollToBottom();
-        setInputEnabled(true);
+        showRejection(data);
     }
 }
 
@@ -823,13 +815,9 @@ function renderTeamCard(data) {
 async function showTeam() {
     showTyping();
     setInputEnabled(false);
-    const resp = await fetch("/api/team", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ game_id: gameId }),
-    });
-    const data = await resp.json();
+    const data = await api("/api/team", { game_id: gameId });
     hideTyping();
+    if (data.error) { botMsg(data.error); setInputEnabled(true); return; }
 
     if (data.teams) {
         let anyPicks = false;
@@ -1236,18 +1224,13 @@ async function simulateMatch() {
     showTyping();
     setInputEnabled(false);
 
-    const resp = await fetch("/api/simulate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ game_id: gameId, num_matches: simNumMatches, venue_country: simVenueCountry }),
-    });
-    const data = await resp.json();
+    const data = await api("/api/simulate", { game_id: gameId, num_matches: simNumMatches, venue_country: simVenueCountry });
     hideTyping();
     state = "complete";
 
     if (data.error) {
         botMsg(data.error);
-        setInputEnabled(true);
+        showPostDraftOptions();
         return;
     }
 

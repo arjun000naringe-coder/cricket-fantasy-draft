@@ -1,4 +1,5 @@
 import re
+import time
 from scraper import find_player_local, find_player_candidates, load_players, scrape_and_cache
 from prompt_generator import validate_player_against_constraint, generate_hint
 from constraint_checker import validate_constraint
@@ -162,6 +163,9 @@ class Game:
             if picked["name"].lower() == player_data["name"].lower():
                 return False, f"{player_data['name']} has already been picked.", None
 
+        if not self._has_played_format(player_data):
+            return False, f"{player_data['name']} hasn't played any {self.game_format} matches.", None
+
         result = validate_constraint(player_data, self.constraint, self.game_format)
         if result is not None:
             is_valid, reason = result
@@ -179,9 +183,6 @@ class Game:
                               player_data["name"], is_valid, reason)
 
         if not is_valid:
-            fmt = self.game_format
-            if self.game_format not in player_data.get("formats", {}):
-                return False, f"{player_data['name']} hasn't played any {fmt} matches.", None
             return False, f"{player_data['name']} doesn't meet the constraint. {reason}", None
 
         prev_player = self.current_player
@@ -190,7 +191,10 @@ class Game:
         self.advance_turn()
         return True, f"{player_data['name']} added to {prev_player}'s team!", None
 
-    def bot_take_turn(self, max_attempts=12):
+    def _has_played_format(self, player):
+        return (player.get("formats", {}).get(self.game_format, {}).get("matches") or 0) > 0
+
+    def bot_take_turn(self, max_attempts=12, time_budget=60):
         """Drive one bot pick through the normal make_pick path.
 
         Returns a transcript dict: the resolved pick, every attempt (name, ok, reason),
@@ -203,20 +207,27 @@ class Game:
         # Draft-level memory: never re-try a name that already failed this draft.
         rejected = self._bot_rejected.setdefault(me, [])
 
+        deadline = time.monotonic() + time_budget
         for _ in range(max_attempts):
-            name = bot.next_pick(
-                already_picked=[p["name"] for p in self.all_picked],
-                own_team=[p["name"] for p in self.teams[me]],
-                rejected_this_turn=rejected,
-            )
-            success, message, action = self.make_pick(name)
+            if time.monotonic() > deadline:
+                break
+            try:
+                name = bot.next_pick(
+                    already_picked=[p["name"] for p in self.all_picked],
+                    own_team=[p["name"] for p in self.teams[me]],
+                    rejected_this_turn=rejected,
+                )
+                success, message, action = self.make_pick(name)
 
-            # No human in the loop: auto-resolve confirm/choose.
-            if action:
-                action_type, data = action
-                confirmed = data if action_type == "confirm" else (data[0] if data else None)
-                if confirmed:
-                    success, message, _ = self.make_pick(name, confirmed_player=confirmed)
+                # No human in the loop: auto-resolve confirm/choose.
+                if action:
+                    action_type, data = action
+                    confirmed = data if action_type == "confirm" else (data[0] if data else None)
+                    if confirmed:
+                        success, message, _ = self.make_pick(name, confirmed_player=confirmed)
+            except Exception as e:
+                print(f"  Bot turn failed ({e}), using the database fallback...")
+                break
 
             attempts.append({"name": name, "success": bool(success), "reason": message})
             if success:
@@ -237,7 +248,7 @@ class Game:
         import random
         picked = {p["name"].lower() for p in self.all_picked}
         pool = [p for p in self.players_db
-                if self.game_format in p.get("formats", {})
+                if self._has_played_format(p)
                 and p["name"].lower() not in picked]
         random.shuffle(pool)
         # Prefer players the programmatic checker can confirm valid.
@@ -247,8 +258,12 @@ class Game:
                 return p
         # Fuzzy constraint: fall back to the LLM verdict on a few candidates.
         for p in pool[:10]:
-            is_valid, _ = validate_player_against_constraint(p, self.constraint, self.game_format)
+            try:
+                is_valid, reason = validate_player_against_constraint(p, self.constraint, self.game_format)
+            except Exception:
+                return None
             if is_valid:
+                store_verdict(self.constraint, self.game_format, p["name"], is_valid, reason)
                 return p
         return None
 

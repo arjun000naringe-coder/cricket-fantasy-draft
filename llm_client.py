@@ -34,7 +34,8 @@ def _get_headers():
     }
 
 
-def chat(messages, system=None, max_tokens=1000, model=None):
+def chat(messages, system=None, max_tokens=1000, model=None, timeout=45, strict=False):
+    """strict: never retry on the fallback model or return raw model reasoning."""
     model = model or FAST_MODEL
     if model == HEAVY_MODEL:
         token_budget = max(max_tokens * 8, 4000)
@@ -58,7 +59,7 @@ def chat(messages, system=None, max_tokens=1000, model=None):
             f"{OLLAMA_BASE_URL}/api/chat",
             headers=_get_headers(),
             json=payload,
-            timeout=180,
+            timeout=timeout,
         )
         resp.raise_for_status()
         data = resp.json()
@@ -74,7 +75,7 @@ def chat(messages, system=None, max_tokens=1000, model=None):
 
         msg = data.get("message", {})
         content = msg.get("content", "").strip()
-        if content:
+        if content or strict:
             return content
         # Some reasoning models put the answer in thinking when content is empty
         thinking = msg.get("thinking", "").strip()
@@ -82,7 +83,8 @@ def chat(messages, system=None, max_tokens=1000, model=None):
             return thinking
         return ""
     except Exception as e:
-        if model != FALLBACK_MODEL:
+        if model != FALLBACK_MODEL and not strict:
             print(f"  Primary model failed ({e}), trying fallback...")
-            return chat(messages, system=system, max_tokens=max_tokens, model=FALLBACK_MODEL)
+            return chat(messages, system=system, max_tokens=max_tokens,
+                        model=FALLBACK_MODEL, timeout=timeout)
         raise
